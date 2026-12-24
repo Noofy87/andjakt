@@ -379,16 +379,20 @@ func _kalibrera() -> void:
 	var m: Dictionary = meny._s.mal
 	var mm := vapen.matt(v.vapen)
 	var mitt: Vector3 = m.nod.global_transform.origin
-	var o := vapen.lage * Vector3(0, mm[0], mm[2])
-	var d := vapen.lage.basis.inverse() * (mitt - o).normalized() # tavlans mitt sedd från vapnet
-	var upp := atan2(d.y, -d.z)
+	if vapen.framhand: # i två händer pekar geväret från den ena till den andra, och då betyder vinkeln ingenting
+		ljud.direkt("backa", .5)
+		meny.hjalp("Nu hålls geväret i två händer. Håll det bara i skjuthanden och tryck igen.", Skyltar.GULD)
+		return
+	var d := vapen.lage.affine_inverse() * mitt # tavlans mitt sedd från handen, som vapnet vrids kring
+	var upp := atan2(d.y, Vector2(d.x, d.z).length()) - asin(mm[0] / d.length()) # siktlinjen ligger en bit över handen
 	var sida := atan2(-d.x, -d.z)
 	v.vinkel = clampf(v.vinkel + upp, -.9, .9)
 	spar.satt("vinkel", v.vinkel)
 	spar.satt("sida", clampf(v.sida + (sida if not v.vanster else -sida), -.4, .4))
 	ljud.direkt("klar" if ljud.id.has("klar") else "valj", .5)
 	karna.xr_vibrera(vapen.hand, 8, .8)
-	spelet.pop("%+.1f° upp, %+.1f° i sidled" % [rad_to_deg(upp), rad_to_deg(-sida)], mitt + Vector3(0, .62, .1), Skyltar.GULD, 2.0, .8)
+	var andrat := ("%+.1f° upp, %+.1f° i sidled" % [rad_to_deg(upp), rad_to_deg(-sida)]).replace(".", ",")
+	meny.hjalp("Klart: %s. Tryck igen om det inte känns rätt." % andrat, Skyltar.GULD)
 
 
 func _valde(vad: String, varde) -> void:

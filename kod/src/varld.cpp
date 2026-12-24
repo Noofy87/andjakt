@@ -849,7 +849,7 @@ void Varld::skott(const Skott &k) {
 	}
 	*q = Svarm();
 	q->pa = true;
-	q->t0 = k.t;
+	q->t0 = q->till = k.t;
 	q->skott = k.nr;
 	q->o = k.fran;
 	q->d = k.rikt;
@@ -863,7 +863,22 @@ void Varld::skott(const Skott &k) {
 	}
 }
 
-// Haglen flyger i verklig fart. Mellan två bilder jämförs varje hagels väg med fågelns väg under samma tid.
+// Bilden som räknas nu visas först om 20 till 50 ms, men skottet gick alldeles nyss. Haglen följs därför alltid från mynningen och
+// vidare utan glapp. Började de vid förra bildens tid skulle allt som är närmare än tio meter redan vara passerat.
+void Varld::folj(Svarm &q, int64_t tid, float dt) {
+	if (q.till >= tid) { // klockan går fel: haglen ska flyga ändå
+		const int64_t bak = q.till - (tid - (int64_t)(dt * 1e9f));
+		q.till -= bak;
+		q.t0 -= bak;
+	}
+	while (q.pa && q.till < tid) { // korta bitar, så att det stämmer även när en bild har hackat
+		const int64_t b = std::min(tid, q.till + 12 * MS);
+		svarmsteg(q, q.till, b);
+		q.till = b;
+	}
+}
+
+// Haglen flyger i verklig fart. Under varje bit jämförs varje hagels väg med fågelns väg under samma tid.
 void Varld::svarmsteg(Svarm &q, int64_t ta, int64_t tb) {
 	const float a = std::max(0.f, (ta - q.t0) * 1e-9f), b = (tb - q.t0) * 1e-9f;
 	if (b <= a) {
@@ -875,35 +890,50 @@ void Varld::svarmsteg(Svarm &q, int64_t ta, int64_t tb) {
 		p1[i] = q.o + q.rikt[i] * hagelvag(q.v0[i], b);
 	}
 	q.s = hagelvag(HAGELFART, b);
-	for (Tavla &g : tavlor) { // tavlor: första haglet är svärmens mitt
+	Tavla *bt = nullptr; // tavlor: första haglet är svärmens mitt
+	Pose bpo;
+	V3 bk;
+	float bast = 1e9f;
+	for (Tavla &g : tavlor) {
 		if (!g.pa || q.slog) {
 			continue;
 		}
-		Pose po = g.po;
+		Pose fore = g.po, po = g.po;
+		g.minne.vid(ta, fore.p, fore.q);
 		g.minne.vid(tb, po.p, po.q);
-		const V3 k0 = po.in(p0[0]), k1 = po.in(p1[0]);
-		if (k0.z > 0 && k1.z <= 0) {
-			const float u = k0.z / (k0.z - k1.z);
-			const V3 k = bland(k0, k1, u);
-			const float mjukt = 1.12f; // svärmen är bred, så kanten räknas också
-			if (g.rund ? std::sqrt(k.x * k.x + k.y * k.y) <= g.bx * mjukt : (std::fabs(k.x) <= g.bx * mjukt && std::fabs(k.y) <= g.by * mjukt)) {
-				Varldshandelse h;
-				h.typ = W_TAVLA;
-				h.id = g.id;
-				h.a = k.x;
-				h.b = k.y;
-				h.c = bland(hagelvag(HAGELFART, a), q.s, u);
-				h.p = po.ut({ k.x, k.y, 0 });
-				h.skott = q.skott;
-				lagg(h);
-				q.slog = true;
-				q.traffar++;
-				for (int i = 0; i < HAGEL; i++) { // hagel som träffar samma tavla stannar där
-					const V3 z = po.in(q.o + q.rikt[i] * h.c);
-					if (std::fabs(z.x) < g.bx && std::fabs(z.y) < (g.rund ? g.bx : g.by)) {
-						q.lever[i] = 0;
-					}
-				}
+		const V3 k0 = fore.in(p0[0]), k1 = po.in(p1[0]);
+		if (k0.z <= 0 || k1.z > 0) {
+			continue;
+		}
+		const float u = k0.z / (k0.z - k1.z);
+		const V3 k = bland(k0, k1, u);
+		// Svärmen är bred, så kanten räknas också. Men den skylt som siktet verkligen är på går alltid före grannen.
+		const float kant = .12f * (g.rund ? g.bx : std::min(g.bx, g.by));
+		const float utanfor = g.rund ? std::sqrt(k.x * k.x + k.y * k.y) - g.bx : std::max(std::fabs(k.x) - g.bx, std::fabs(k.y) - g.by);
+		const float ordning = u + (utanfor > 0 ? 2.f : 0.f);
+		if (utanfor <= kant && ordning < bast) {
+			bast = ordning;
+			bt = &g;
+			bpo = po;
+			bk = k;
+		}
+	}
+	if (bt) {
+		Varldshandelse h;
+		h.typ = W_TAVLA;
+		h.id = bt->id;
+		h.a = bk.x;
+		h.b = bk.y;
+		h.c = bland(hagelvag(HAGELFART, a), q.s, bast >= 2.f ? bast - 2.f : bast);
+		h.p = bpo.ut({ bk.x, bk.y, 0 });
+		h.skott = q.skott;
+		lagg(h);
+		q.slog = true;
+		q.traffar++;
+		for (int i = 0; i < HAGEL; i++) { // hagel som träffar samma tavla stannar där
+			const V3 z = bpo.in(q.o + q.rikt[i] * h.c);
+			if (std::fabs(z.x) < bt->bx && std::fabs(z.y) < (bt->rund ? bt->bx : bt->by)) {
+				q.lever[i] = 0;
 			}
 		}
 	}
@@ -1338,6 +1368,12 @@ void Varld::flytta(int64_t ns) {
 			x += ns;
 		}
 	}
+	for (Svarm &q : svarmar) { // den som redan är på väg fortsätter där den är
+		if (q.till > q.t0) {
+			q.till += ns;
+			q.t0 += ns;
+		}
+	}
 }
 
 void Varld::steg(float dt, int64_t tid) {
@@ -1438,7 +1474,7 @@ void Varld::steg(float dt, int64_t tid) {
 	}
 	for (Svarm &q : svarmar) {
 		if (q.pa) {
-			svarmsteg(q, tid - (int64_t)(dt * 1e9f), tid);
+			folj(q, tid, dt);
 		}
 	}
 	for (size_t i = 0; i < part.size();) {

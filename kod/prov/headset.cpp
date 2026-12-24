@@ -211,6 +211,9 @@ XrSessionState lage = XR_SESSION_STATE_UNKNOWN;
 bool kor = false;
 int bredd = 1032, hojd = 1080;
 int64_t nasta_bild = 0, hopp_ns = 0;
+// Ett riktigt headset visar bilden ungefär tre bilder senare. Datorn är långsam, så det räknas i appens egen takt.
+const double FRAM = 3.2;
+double bildtakt = 0;
 int hopp_bilder = 0; // så länge är bildernas visningstid fel
 int bilder = 0, med_lager = 0, tomma = 0, genomsikt_bilder = 0, vantade = 0;
 bool genomsikt_igang = false;
@@ -825,7 +828,11 @@ X(XrResult, waitFrame, XrSession, const XrFrameWaitInfo *, XrFrameState *ut) {
 	while ((n = nu()) < nasta_bild) {
 		Sleep((DWORD)std::max<int64_t>(0, (nasta_bild - n) / 1000000));
 	}
-	ut->predictedDisplayTime = nasta_bild + 2 * per + (hopp_bilder > 0 ? hopp_ns : 0);
+	static int64_t forra_bild = nasta_bild - per; // första bilden: ingen takt att mäta än
+	const double langd = std::min(4e8, (double)(nasta_bild - forra_bild));
+	bildtakt += (langd - bildtakt) * (bildtakt ? .08 : 1.);
+	forra_bild = nasta_bild;
+	ut->predictedDisplayTime = nasta_bild + std::max(2 * per, (int64_t)(FRAM * bildtakt)) + (hopp_bilder > 0 ? hopp_ns : 0);
 	hopp_bilder--;
 	ut->predictedDisplayPeriod = per;
 	ut->shouldRender = lage == XR_SESSION_STATE_VISIBLE || lage == XR_SESSION_STATE_FOCUSED;

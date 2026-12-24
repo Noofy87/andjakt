@@ -55,6 +55,7 @@ public:
 	godot::PackedFloat64Array skott(); // tar emot nya skott, räknar träffar och ger dem till spelet
 	void prov_hand(int h, const godot::Vector3 &p, const godot::Quaternion &q, const godot::Vector3 &w, float avtryck, float kram, bool ok);
 	void prov_steg(float dt); // utan headset: vapentrådens arbete görs här
+	void prov_framtid(float ms) { prov_fram = (int64_t)(ms * 1e6f); }
 
 	// världen
 	void varld_val(float traffyta, int hagelkrav, float sektor, bool rum, float vagg_z);
@@ -112,6 +113,7 @@ private:
 	HandIn prov[2];
 	float prov_avt = 0;
 	int64_t prov_tid = 0; // provens egen klocka
+	int64_t prov_fram = 0; // så långt fram i tiden visas bilden
 	int64_t nu() const { return provar ? prov_tid : nu_ns(); }
 	bool provar = false;
 	int part_antal = 0;

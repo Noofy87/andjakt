@@ -24,7 +24,7 @@ import elfkoll  # noqa: E402
 from varsam import kor  # noqa: E402
 
 PAKET = "io.github.noofy87.andjakt.quest"
-VERSION, KOD = "1.1.0", 110
+VERSION, KOD = "1.1.1", 111
 SPEL = bk.QUEST / "spel"
 BYGGE = bk.BYGGE / "apk"
 V = bk.VERKTYG

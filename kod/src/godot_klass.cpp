@@ -296,7 +296,7 @@ void Jaktkarna::tavla(int id, const Transform3D &t, bool rund, float bx, float b
 
 void Jaktkarna::steg(float dt) {
 	JaktXR *x = JaktXR::jag();
-	int64_t t = nu();
+	int64_t t = nu() + (provar ? prov_fram : 0);
 	if (!provar && x && x->igang()) {
 		const int64_t vt = x->visningstid();
 		if (vt > 0) {
@@ -524,6 +524,7 @@ void Jaktkarna::_bind_methods() {
 	M(skott);
 	M(prov_hand, "h", "p", "q", "w", "avtryck", "kram", "ok");
 	M(prov_steg, "dt");
+	M(prov_framtid, "ms");
 	M(varld_val, "traffyta", "hagelkrav", "sektor", "rum", "vagg_z");
 	M(and_ny, "art", "fran", "vantar", "tid", "svarighet");
 	M(duva_ny, "fran", "fart");

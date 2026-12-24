@@ -15,10 +15,10 @@ Bilderna kommer från spelets egen motor på en dator, inte från headsetet. Rum
 
 ## Installera
 
-1. Ladda ner `Vingslag-1.1.0.apk` från [Releases](https://github.com/Noofy87/andjakt/releases/latest).
+1. Ladda ner `Vingslag-1.1.1.apk` från [Releases](https://github.com/Noofy87/andjakt/releases/latest).
 2. Slå på utvecklarläget för headsetet i Meta Horizon-appen i telefonen (kräver ett utvecklarkonto hos Meta).
 3. Koppla headsetet till datorn med USB, godkänn datorn i headsetet och installera filen med SideQuest, Meta Quest Developer
-   Hub eller `adb install Vingslag-1.1.0.apk`.
+   Hub eller `adb install Vingslag-1.1.1.apk`.
 4. Appen ligger under **Okända källor** i headsetets applista.
 
 ## Så spelar du
@@ -31,7 +31,7 @@ Handkontrollen är vapnet. Lägg kornet mitt i skåran och tryck av. I menyn vä
 | Vicka pipan nedåt och upp igen | Bryter vapnet, tomhylsorna flyger ut och nya patroner glider in. Halvautomaten laddas med en vickning |
 | **A** eller **X** | Laddar om direkt |
 | **B** eller **Y** | Paus och meny |
-| Den fria handen vid framstocken | Håller geväret med två händer |
+| Den fria handen vid framstocken | Håller geväret med två händer. Ta undan handen, så hålls det i en igen |
 | Greppet på den fria handen, vid höften | Hämtar patroner, om du valt att ladda för hand |
 | Den fria handen på Skvätt | Klappar honom. Det går mellan rundorna och i menyn, men behövs aldrig |
 
@@ -106,17 +106,19 @@ Signeringsnyckeln ligger utanför repot, i `~/.andjakt/nyckel`. Saknas den skapa
 ### Prova utan headset
 
 ```
-python verktyg/prov_kod.py vapen lead rum tex ljud utgang    kärnan för sig, utan Godot
+python verktyg/prov_kod.py                                   kärnan för sig, utan Godot
 python verktyg/prov_spel.py import                           första gången
 python verktyg/prov_spel.py vad=meny,texter,klassiskt,duvor,fri,ovningar
 python verktyg/prov_spel.py bild=gryning-meny+dag-hund-sitt+host-spel-rum
 python verktyg/prov_spel.py ogon=dag-fram+dag-meny-rum       båda ögonen i ett svep, som headsetet ritar
 python verktyg/prov_spel.py headset                          hela appen mot ett låtsasheadset
+python verktyg/prov_spel.py headset vad=gevar                menyerna med gevären, i en hand och i två
 python verktyg/prov_spel.py apk                              samma prov med innehållet i den färdiga APK:n
 ```
 
 `kod/prov/headset.cpp` är en liten OpenXR-körmiljö som låtsas vara ett Quest 3. Två låtsashänder siktar, skjuter, laddar om, trycker
-på knappar och tar av och på headsetet, och allt appen skickar tillbaka jämförs med facit.
+på knappar och tar av och på headsetet, och allt appen skickar tillbaka jämförs med facit. Bilden visas en stund efter att den
+räknats, precis som i ett riktigt headset.
 
 ## Licenser
 

@@ -264,6 +264,100 @@ static void svep() {
 	krav(varst < .5, "svep i 420 grader per sekund", "största fel %.2f grader (nästa bild hade gett %.1f)", varst, varst_bild);
 }
 
+// Två händer på geväret: det pekar från den ena till den andra. När den främre går sin väg ska geväret genast följa handen som håller
+// i avtryckaren, var den fria handen än vilar. Annars går det inte att sikta.
+static void framhanden() {
+	std::printf("Främre handen\n");
+	Slump sl;
+	const char *PLATS[] = { "i knät", "vid höften", "hängande", "framför magen", "bredvid", "lyft åt sidan" };
+	const V3 vila[] = { { -.10f, .75f, -.20f }, { -.25f, .80f, -.05f }, { -.28f, .65f, 0 }, { -.12f, 1.05f, -.32f }, { -.22f, 1.22f, -.38f }, { -.40f, 1.45f, -.30f } };
+	for (int typ = V_HAGEL; typ < V_ANTAL; typ++) {
+		const VapenMatt &m = vapenmatt(typ);
+		float tva = 0, en = 0;
+		int hall = 0, vickat = 0, slappt = 0, igen = 0, n = 0;
+		std::string kvar;
+		for (int i = 0; i < 180; i++) {
+			Vapen v;
+			VapenPar p;
+			p.typ = typ;
+			p.hand = i & 1;
+			p.vinkel = sl.pm() * .3f;
+			v.satt(p);
+			const int h = p.hand, f = 1 - h;
+			const float sp = h ? 1.f : -1.f; // vänsterhänta: allt spegelvänt
+			const V3 bak{ .15f * sp, 1.25f, -.35f };
+			int64_t t = 1000 * MS;
+			auto riktning = [&] { return norm({ sl.pm() * .7f, -.3f + 2.2f * sl.f(), -1 }); };
+			HandIn in[2];
+			auto stalla = [&](V3 d) { // bakre handen så att geväret ensamt pekar åt d
+				in[h] = hand(bak, d);
+				in[h].q = mul(in[h].q, axelvinkel({ 1, 0, 0 }, -p.vinkel));
+			};
+			auto fel = [&](V3 d) { return std::acos(std::min(1.f, dot(norm(d), v.pose(in, t, p, false).ut_rikt({ 0, 0, -1 })))) * 180 / PI; };
+			auto gor = [&](int steg) {
+				for (int k = 0; k < steg; k++) {
+					t += 2 * MS;
+					v.steg(in, t, .002f);
+				}
+			};
+			// Fatta om framstocken, och svep sedan dit anden är utan att handleden riktigt hinner med.
+			stalla({ 0, 0, -1 });
+			in[f] = hand(v.pose(in, t, p, false).ut(m.framgrepp), { 0, 0, -1 });
+			gor(100);
+			const V3 d = riktning(), sned = norm(kryss(d, norm({ sl.pm(), sl.pm(), sl.pm() })));
+			const float avst = klamp(-m.framgrepp.z + .12f * sl.pm(), .14f, .52f), lat = 38 * PI / 180 * sl.f();
+			for (int k = 1; k <= 100; k++) {
+				const V3 nu = norm(bland(V3{ 0, 0, -1 }, d, k / 100.f));
+				stalla(rot(axelvinkel(sned, lat * k / 100.f), nu));
+				in[f].p = bak + nu * avst;
+				gor(1);
+			}
+			gor(50);
+			hall += v.lage().framgrepp;
+			const V3 lokal = norm(m.framgrepp), linje = v.pose(in, t, p, false).ut_rikt(lokal);
+			tva = std::max(tva, std::acos(std::min(1.f, dot(linje, d))) * 180 / PI);
+			// Vicka till med handleden som när man laddar om: 65 grader ner och upp igen på en kvarts sekund.
+			const HandIn stilla = in[h];
+			for (int k = 1; k <= 125; k++) {
+				in[h].q = mul(stilla.q, axelvinkel({ 1, 0, 0 }, -65 * PI / 180 * std::sin(PI * k / 125.f)));
+				gor(1);
+			}
+			in[h] = stilla;
+			gor(100);
+			vickat += v.lage().framgrepp && std::acos(std::min(1.f, dot(v.pose(in, t, p, false).ut_rikt(lokal), d))) < .002f;
+			// Släpp taget och låt handen vila någonstans. Den andra handen siktar på en skylt.
+			const int pl = i % 6;
+			const V3 dit{ vila[pl].x * sp, vila[pl].y, vila[pl].z }, fran = in[f].p, mal = norm({ sl.pm() * .25f, .02f + sl.pm() * .15f, -1 });
+			for (int k = 1; k <= 175; k++) {
+				in[f].p = bland(fran, dit, k / 175.f);
+				stalla(mal);
+				gor(1);
+			}
+			gor(100);
+			n++;
+			const bool ok = !v.lage().framgrepp && fel(mal) < .05f;
+			slappt += ok;
+			en = std::max(en, ok ? fel(mal) : 0.f);
+			if (!ok && kvar.find(PLATS[pl]) == std::string::npos) {
+				kvar += std::string(" ") + PLATS[pl];
+			}
+			// Och tag igen.
+			in[f].p = v.pose(in, t, p, false).ut(m.framgrepp);
+			gor(100);
+			igen += v.lage().framgrepp;
+		}
+		char s[120];
+		std::snprintf(s, sizeof s, "%s: greppet håller i svepen", VAPEN[typ]);
+		krav(hall == n && tva < .1f, s, "%.0f av 180, största fel %.3f grader", hall, tva);
+		std::snprintf(s, sizeof s, "%s: greppet håller när man vickar till", VAPEN[typ]);
+		krav(vickat == n, s, "%.0f av 180", vickat);
+		std::snprintf(s, sizeof s, "%s: släpper när handen går%s%s", VAPEN[typ], kvar.empty() ? "" : ", men inte", kvar.c_str());
+		krav(slappt == n, s, "%.0f av 180, största fel %.3f grader", slappt, en);
+		std::snprintf(s, sizeof s, "%s: tar tag igen", VAPEN[typ]);
+		krav(igen == n, s, "%.0f av 180", igen);
+	}
+}
+
 // Headsetets klocka hoppar till, som när det vaknar, och rättas sedan. Skotten ska räknas mot anden så som den syns.
 static void klockan() {
 	std::printf("Klockan\n");
@@ -650,6 +744,7 @@ int main() {
 	avtryckare();
 	hack();
 	svep();
+	framhanden();
 	omladdning();
 	duvor();
 	flykt();

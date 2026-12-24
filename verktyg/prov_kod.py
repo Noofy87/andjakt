@@ -1,6 +1,6 @@
 """Bygger och kör proven av jaktkärnan på Windows, utan Godot och utan headset.
 
-    python prov_kod.py [vapen] [lead] [rum] [tex] [ljud] [utgang]
+    python prov_kod.py [vapen] [tid] [lead] [rum] [tex] [ljud] [utgang]
     python prov_kod.py headset     bygger låtsasheadsetet (används av prov_spel.py)
 """
 import json
@@ -17,13 +17,14 @@ from varsam import kor  # noqa: E402
 BEHOV = {
     "vapen": ["karna.cpp", "vapen.cpp", "varld.cpp", "ljud.cpp", "ljudut.cpp", "bas.cpp"],
     "lead": ["karna.cpp", "vapen.cpp", "varld.cpp", "ljud.cpp", "ljudut.cpp", "bas.cpp"],
+    "tid": ["karna.cpp", "vapen.cpp", "varld.cpp", "ljud.cpp", "ljudut.cpp", "bas.cpp"],
     "rum": ["karna.cpp", "vapen.cpp", "varld.cpp", "ljud.cpp", "ljudut.cpp", "bas.cpp"],
     "tex": ["tex.cpp", "bas.cpp"],
     "ljud": ["ljud.cpp", "klipp.cpp", "vorbis.cpp", "bas.cpp"],
     "utgang": ["karna.cpp", "vapen.cpp", "varld.cpp", "ljud.cpp", "bas.cpp"],  # ljudut.cpp läses in i själva provet
     "headset": [],
 }
-PROV = ["vapen", "lead", "rum", "tex", "ljud", "utgang"]
+PROV = ["vapen", "tid", "lead", "rum", "tex", "ljud", "utgang"]
 
 
 def bygg(namn):

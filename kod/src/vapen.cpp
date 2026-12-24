@@ -98,17 +98,22 @@ void Vapen::rekyl_vid(int64_t t, float &upp, float &bak, float &sida) const {
 	}
 }
 
+Pose Vapen::enhand(const HandIn &in, const VapenPar &p) {
+	const bool hoger = p.hand & 1;
+	Pose po;
+	po.q = mul(in.q, mul(axelvinkel({ 0, 1, 0 }, hoger ? p.sida : -p.sida), axelvinkel({ 1, 0, 0 }, p.vinkel)));
+	V3 fl = p.flytt;
+	if (!hoger) {
+		fl.x = -fl.x;
+	}
+	po.p = in.p + rot(po.q, fl);
+	return po;
+}
+
 Pose Vapen::pose(const HandIn in[2], int64_t t, const VapenPar &p, bool rekyl) const {
 	const int h = p.hand & 1;
 	const VapenMatt &m = vapenmatt(p.typ);
-	const float in_sida = h == 1 ? p.sida : -p.sida;
-	Pose po;
-	po.q = mul(in[h].q, mul(axelvinkel({ 0, 1, 0 }, in_sida), axelvinkel({ 1, 0, 0 }, p.vinkel)));
-	V3 fl = p.flytt;
-	if (h == 0) {
-		fl.x = -fl.x;
-	}
-	po.p = in[h].p + rot(po.q, fl);
+	Pose po = enhand(in[h], p);
 	const float vikt = fram_vikt.load(std::memory_order_relaxed);
 	if (m.tva && p.tvahand && vikt > 0 && in[1 - h].ok) {
 		// Riktningen går från bakre till främre handen. Lutningen i sidled kommer från handen med avtryckaren.
@@ -276,23 +281,32 @@ bool Vapen::steg(const HandIn in[2], int64_t t, float dt) {
 	}
 	l.kvar = kvar;
 
-	// Främre handen tar tag i geväret när den är vid framstocken.
+	// Främre handen tar tag i geväret när den är vid framstocken, och släpper när den går sin egen väg. Det måste jämföras med hur
+	// den bakre handen ensam pekar: geväret i två händer följer ju den främre vart den än tar vägen, ända ner i knät.
 	const bool kram = in[f].kram > .5f;
+	bool overens = false; // händerna pekar åt samma håll
 	if (m.tva && in[f].ok && p.tvahand) {
-		const V3 q = po.in(fri.p);
-		const float sidled = std::sqrt(q.x * q.x + (q.y + .012f) * (q.y + .012f));
-		const bool nara = q.z < -.14f && q.z > m.framgrepp.z - .29f && sidled < (l.framgrepp ? .26f : .11f);
-		if (!l.framgrepp && nara && !l.i_hand) {
+		const V3 q = enhand(in[h], p).in(in[f].p);
+		if (l.framgrepp) {
+			const float bort = langd(q);
+			overens = dot(q, norm(m.framgrepp)) > bort * (kram ? .34f : .71f); // inom 70 grader om man kramar om, annars 45
+			if (overens) {
+				t_overens = t;
+			}
+			if (bort < .12f || bort > .36f - m.framgrepp.z || t - t_overens > 250 * MS) { // ett kort vick med handleden släpper inte taget
+				l.framgrepp = 0;
+			}
+		} else if (!l.i_hand && q.z < -.14f && q.z > m.framgrepp.z - .29f && std::sqrt(q.x * q.x + (q.y + .012f) * (q.y + .012f)) < .11f) {
 			l.framgrepp = 1;
+			overens = true;
+			t_overens = t;
 			handelse(VH_FRAMGREPP, 0, t, fri.p);
-		} else if (l.framgrepp && !nara) {
-			l.framgrepp = 0;
 		}
 	} else {
 		l.framgrepp = 0;
 	}
 	float fv = fram_vikt.load(std::memory_order_relaxed);
-	const float fv_mal = l.framgrepp && (m.automat || mal_oppen < .5f) ? 1.f : 0.f;
+	const float fv_mal = l.framgrepp && overens && (m.automat || mal_oppen < .5f) ? 1.f : 0.f;
 	fv += klamp(fv_mal - fv, -dt / .12f, dt / .12f);
 	fram_vikt.store(fv, std::memory_order_relaxed);
 

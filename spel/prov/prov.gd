@@ -4,6 +4,7 @@ extends Node
 ## Klockan körs för hand, så att det går fortare än på riktigt.
 
 const BILD := 1.0 / 90.0
+const FRAM := .035 # ett riktigt headset visar bilden så här långt efter att den börjat räknas
 
 var app
 var karna: Jaktkarna
@@ -48,6 +49,7 @@ func _ready() -> void:
 	DirAccess.remove_absolute("user://prov.json")
 	add_child(app)
 	karna = app.karna
+	karna.prov_framtid(FRAM * 1000.0)
 	await app.laddat
 	var vad: String = arg.get("vad", "spel")
 	for v in vad.split(","):
@@ -88,7 +90,7 @@ func hall(p: Vector3) -> void:
 	var hand: Transform3D = app.origo.transform.affine_inverse() * lage
 	hand.basis = hand.basis * (Basis(Vector3.UP, app.v.sida if h == 1 else -app.v.sida) * Basis(Vector3.RIGHT, app.v.vinkel)).inverse()
 	karna.prov_hand(h, hand.origin, hand.basis.get_rotation_quaternion(), app.origo.transform.basis.inverse() * w, avtryck, 0.0, true)
-	var fri := lage * Vector3(m[14], m[15], m[16]) if hagel else oga + Vector3(-.28, -.55, -.25) * Vector3(1 if h == 1 else -1, 1, 1)
+	var fri := lage * Vector3(m[14], m[15], m[16]) if hagel and not enhand else oga + Vector3(-.28, -.55, -.25) * Vector3(1 if h == 1 else -1, 1, 1)
 	var fh: Transform3D = app.origo.transform.affine_inverse() * Transform3D(b, fri)
 	karna.prov_hand(1 - h, fh.origin, fh.basis.get_rotation_quaternion(), Vector3.ZERO, 0.0, 0.0, true)
 
@@ -100,7 +102,10 @@ func _spelare() -> void:
 		for k in app.sk.alla:
 			var s: Dictionary = app.sk.alla[k]
 			if s.namn == vill and s.upp > .9 and s.mal > 0:
-				m = s.nod.global_transform.origin
+				var p: Vector3 = s.nod.global_transform.origin
+				var f: Vector3 = (p - _skylt[1]) / BILD if _skylt[0] == k else Vector3.ZERO
+				_skylt = [k, p]
+				m = p + f * (BILD - FRAM + (p.distance_to(oga) / 235.0 if app.v.vapen != 0 else 0.0))
 				id = k
 	elif skjuter:
 		var bast := 1e9
@@ -113,7 +118,7 @@ func _spelare() -> void:
 			if p.length() < bast:
 				bast = p.length()
 				var f: Vector3 = app.faglar.fart.get(k, Vector3.ZERO) / BILD
-				m = p + f * (BILD + (p.distance_to(oga) / 235.0 if hagel else 0.0)) # där den är när nästa bild visas
+				m = p + f * (BILD - FRAM + (p.distance_to(oga) / 235.0 if hagel else 0.0)) # bilden är längre fram än skottet
 				id = k
 		if id < 0:
 			var d := karna.duvor()
@@ -126,7 +131,7 @@ func _spelare() -> void:
 						m = p
 						id = n
 						if _duvfart.has(i):
-							m += (p - _duvfart[i]) / BILD * (BILD + (p.distance_to(oga) / 235.0 if hagel else 0.0))
+							m += (p - _duvfart[i]) / BILD * (BILD - FRAM + (p.distance_to(oga) / 235.0 if hagel else 0.0))
 					_duvfart[i] = p
 				else:
 					_duvfart.erase(i)
@@ -153,7 +158,7 @@ func _spelare() -> void:
 	elif id >= 0 and _mal_t > reaktion and _vila <= 0.0 and app.vapen.oppet < .05 and (app.vapen.kvar > 0 or not app.spelet.igang() or app.meny.oppen()):
 		_tryck_t = 0.0
 		_skott += 1
-	elif (skjuter or vill != "") and app.vapen.kvar == 0 and _vila <= 0.0 and app.vapen.oppet < .05 and app.vapen.ficka != 0:
+	elif (skjuter or vill != "") and app.vapen.kvar == 0 and _vila <= 0.0 and (app.vapen.oppet < .05 or app.vapen.automat()) and app.vapen.ficka != 0:
 		karna.vapen_knapp()
 		_vila = 1.2
 	elif skjuter and app.vapen.kvar < app.vapen.rymmer() and _vila <= 0.0 and app.vapen.oppet < .05 and app.spelet.fas == "laddar":
@@ -163,6 +168,10 @@ func _spelare() -> void:
 
 var _fel := Vector3.ZERO
 var _duvfart := {}
+var _skylt := [-1, Vector3.ZERO]
+var enhand := false # den andra handen hänger vid sidan i stället för att hålla i geväret
+var _val := 0
+var _valskott := 0
 
 
 func steg(n := 1) -> void:
@@ -195,9 +204,12 @@ func skjut_pa(namn: String, sek := 6.0) -> bool:
 		if n == namn:
 			rest.k = true
 	app.sk.traffad.connect(f)
+	var s := _skott
 	var ok: bool = await kor(sek, func(): return rest.k)
 	app.sk.traffad.disconnect(f)
 	vill = ""
+	_val += 1
+	_valskott += _skott - s
 	await kor(.3)
 	return ok
 
@@ -213,17 +225,32 @@ func prov_spel(a: Dictionary) -> void:
 
 
 ## Alla sidor och inställningar går att nå genom att skjuta på dem.
-func prov_meny(_a) -> void:
+## Hela menyn med varje vapen, varannan gång i en hand. Varje skylt ska gå att välja med ett enda skott.
+func prov_meny(a: Dictionary) -> void:
+	for i in a.get("vapen", "0+1+2+3+4").split("+"):
+		app.v.vapen = int(i)
+		_val = 0
+		_valskott = 0
+		await _hela_menyn(int(i))
+		kolla(_valskott == _val, "%s: ett skott räcker för varje skylt" % Meny.VAPEN[int(i)][0], "%d skott, %d val" % [_valskott, _val])
+	enhand = false
+
+
+func _hela_menyn(med: int) -> void:
+	print("     med ", Meny.VAPEN[med][0])
 	await kor(1.5)
 	kolla(app.meny.sida == "huvud", "huvudmenyn visas", "%d skyltar" % app.sk.alla.size())
 	await skjut_pa("vapen")
 	await kor(1.2)
-	for i in [1, 2, 3, 4, 0]:
+	for k in 5: # sist det som provas
+		var i := (med + 1 + k) % 5
+		enhand = not enhand
 		var ok := await skjut_pa("vapen_%d" % i)
 		kolla(ok and app.v.vapen == i and app.vapen.typ == i and app.vapen.syns, "vapnet " + Meny.VAPEN[i][0], "rymmer %d" % app.vapen.rymmer())
 	kolla(await skjut_pa("huvud") and app.meny.sida == "huvud", "tillbaka från vapnen")
 	await kor(1.2)
 	for n in ["tva", "tva", "rum", "rum", "miljo"]:
+		enhand = not enhand
 		var fore = app.v[n]
 		var ok := await skjut_pa(n)
 		await kor(.6)
@@ -237,6 +264,7 @@ func prov_meny(_a) -> void:
 	kolla(await skjut_pa("inst"), "inställningarna öppnas", app.meny.sida)
 	await kor(1.2)
 	for n in ["svarighet", "vanster", "vanster", "sittande", "sittande", "omladdning", "laser", "laser", "vibration", "ljud_vapen", "ljud_natur", "ljud_musik"]:
+		enhand = not enhand
 		var fore = app.v[n]
 		var ok := await skjut_pa(n)
 		kolla(ok and app.v[n] != fore, "inställningen " + n, "%s -> %s" % [fore, app.v[n]])
@@ -249,13 +277,24 @@ func prov_meny(_a) -> void:
 	kolla(app.meny.sida == "sikta", "kalibreringen öppnas")
 	var m: Dictionary = app.meny._s.mal
 	var mitt: Vector3 = m.nod.global_transform.origin
-	for i in 30:
-		app.kamera.global_position = oga
-		hall(mitt + Vector3(.32, -.55, 0))
+	for tva in ([true, false] if med > 0 else [false]):
+		enhand = not tva
+		for i in 30:
+			app.kamera.global_position = oga
+			hall(mitt + Vector3(.32, -.55, 0))
+			karna.prov_steg(BILD)
+			app.bild(BILD)
+		app._knapp("ax_button")
+		if tva:
+			kolla(app.vapen.framhand and app.v.vinkel == 0.0 and app.v.sida == 0.0, "vinkeln rörs inte när geväret hålls i två händer")
+	for i in 3: # samma grepp en gång till: nu ska siktlinjen gå genom tavlans mitt
 		karna.prov_steg(BILD)
 		app.bild(BILD)
-	app._knapp("ax_button")
-	kolla(absf(app.v.vinkel - .095) < .02 and absf(app.v.sida - .055) < .02, "kalibreringen ställer in vinkeln", "%.1f° upp, %.1f° vänster" % [rad_to_deg(app.v.vinkel), rad_to_deg(app.v.sida)])
+	var l: Transform3D = app.vapen.lage
+	var o: Vector3 = l * Vector3(0, app.vapen.matt(med)[0], 0)
+	var bredvid := (mitt - o).cross(-l.basis.z).length()
+	kolla(app.v.vinkel > .05 and app.v.sida > .03 and bredvid < .015, "kalibreringen ställer in vinkeln",
+			"%.1f° upp, %.1f° vänster, siktet %.1f mm från mitten" % [rad_to_deg(app.v.vinkel), rad_to_deg(app.v.sida), bredvid * 1000])
 	kolla(await skjut_pa("vinkel_noll") and app.v.vinkel == 0.0 and app.v.sida == 0.0, "vinkeln återställs")
 	kolla(await skjut_pa("inst"), "klar med vinkeln", app.meny.sida)
 	await kor(1.0)
@@ -646,12 +685,27 @@ func prov_fri(_a) -> void:
 
 
 func prov_ovningar(_a) -> void:
+	for i in Meny.VAPEN.size():
+		await _sikta_och_folj(i)
+	app.v.vapen = 1
+	await skjut_pa("ova_fram")
+	skjuter = true
+	traffsaker = .003
+	await kor(40.0)
+	skjuter = false
+	kolla(app.spelet._maln >= 2, "framförhållning", "%d träffar" % app.spelet._maln)
+	app._knapp("by_button")
+	await kor(.5)
+
+
+func _sikta_och_folj(vapen: int) -> void:
 	app.huvudmeny()
+	app.v.vapen = vapen
+	var med: String = Meny.VAPEN[vapen][0]
 	await kor(1.0)
 	await skjut_pa("lage_traning")
 	await kor(1.0)
-	kolla(app.meny.sida == "traning", "träningen öppnas")
-	app.v.vapen = 0
+	kolla(app.meny.sida == "traning", med + ": träningen öppnas")
 	traffsaker = 0.0
 	await skjut_pa("ova_sikta")
 	await kor(1.5)
@@ -662,7 +716,7 @@ func prov_ovningar(_a) -> void:
 			await skjut_pa("mal%d" % i, 4.0)
 		var k: int = app.spelet._maln - n
 		var avvik: float = (app.spelet._malsum - s) / maxi(1, k)
-		kolla(k == 5 and avvik < .15, "sikta: tavlan på %d m" % [5, 15, 30][i], "%d träffar, i snitt %.3f cm från mitten" % [k, avvik])
+		kolla(k == 5 and avvik < .15, "%s: tavlan på %d m" % [med, [5, 15, 30][i]], "%d träffar, i snitt %.3f cm från mitten" % [k, avvik])
 	app._knapp("by_button")
 	await kor(1.0)
 	await skjut_pa("ova_folj")
@@ -670,18 +724,10 @@ func prov_ovningar(_a) -> void:
 	var n0: int = app.spelet._maln
 	for j in 6:
 		await skjut_pa("rorlig", 4.0)
-	kolla(app.spelet._maln - n0 >= 5, "följ: den rörliga tavlan", "%d träffar, i snitt %.1f cm från mitten" % [app.spelet._maln, app.spelet._malsum / maxi(1, app.spelet._maln)])
+	var cm: float = app.spelet._malsum / maxi(1, app.spelet._maln)
+	kolla(app.spelet._maln - n0 >= 5 and cm < (3.0 if vapen > 0 else .5), med + ": den rörliga tavlan", "%d träffar, i snitt %.1f cm från mitten" % [app.spelet._maln, cm])
 	app._knapp("by_button")
 	await kor(1.0)
-	app.v.vapen = 1
-	await skjut_pa("ova_fram")
-	skjuter = true
-	traffsaker = .003
-	await kor(40.0)
-	skjuter = false
-	kolla(app.spelet._maln >= 2, "framförhållning", "%d träffar" % app.spelet._maln)
-	app._knapp("by_button")
-	await kor(.5)
 
 
 # --- bilder -----------------------------------------------------------------------------------------------------------
@@ -763,10 +809,14 @@ func bild_runt(n, d) -> void:
 
 
 func bild_meny(n, d) -> void:
+	app.v.vapen = _vapentyp(d)
 	app.huvudmeny()
 	if d.size() > 2 and d[2] not in ["rum", "sidan"]:
 		app.meny.visa(d[2])
 	await kor(3.2)
+	if "greppa" in d or "klar" in d: # greppvinkeln med geväret i båda händerna, eller i en
+		app.vapen.framhand = "greppa" in d
+		app._kalibrera()
 	if "sidan" in d: # vapnet vid sidan av skylten
 		await fota(n, oga + Vector3(-.36, .10, .30), Vector3(.25, 1.30, -5.7), 58)
 	else:

@@ -247,14 +247,20 @@ func _kalibrera() -> void:
 	var s := sk.ny("sikta_har", Vector3(0, 1.42, Z), 1.0, 1.0, {rund = true, klickbar = true, mot = Vector3(0, 1.42, 0)})
 	_s.mal = s
 	var h := sk.ny("tavla", Vector3(0, 2.12, Z), 3.5, .36, {klickbar = false, farg = Skyltar.NATT, tackning = .97})
-	sk.text(h, "t", "Håll vapnet som det känns naturligt mot prickens mitt och tryck på A eller X.", Vector2(0, 0), .070, Skyltar.KRAM, HORIZONTAL_ALIGNMENT_CENTER, Skyltar.normal)
 	_s.hjalp = h
+	hjalp("Håll vapnet som det känns naturligt mot prickens mitt och tryck på A eller X." if spar.v.vapen == 0 else
+			"Håll geväret bara i skjuthanden, mot prickens mitt, och tryck på A eller X.")
 	_knapp("vinkel_upp", "Pipan upp 1°", -1.42, 1.62, 1.30, .33, {farg = Skyltar.NATT})
 	_knapp("vinkel_ner", "Pipan ner 1°", -1.42, 1.22, 1.30, .33, {farg = Skyltar.NATT})
 	_knapp("sida_v", "Åt vänster 1°", 1.42, 1.62, 1.30, .33, {farg = Skyltar.NATT})
 	_knapp("sida_h", "Åt höger 1°", 1.42, 1.22, 1.30, .33, {farg = Skyltar.NATT})
 	_knapp("vinkel_noll", "Återställ", -.72, .52, 1.36, .35, {farg = Skyltar.NATT})
 	_knapp("inst", "Klar", .72, .52, 1.36, .35)
+
+
+func hjalp(t: String, farg := Skyltar.KRAM) -> void: # det som står över pricken
+	if _s.has("hjalp"):
+		Skyltar.rym(sk.text(_s.hjalp, "t", t, Vector2.ZERO, .070, farg, HORIZONTAL_ALIGNMENT_CENTER, Skyltar.normal), 3.34, .070)
 
 
 func _traff(namn: String, x: float, y: float, _d: float) -> void:

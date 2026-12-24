@@ -121,7 +121,8 @@ struct Partikel {
 
 struct Svarm { // hagel i luften
 	bool pa = false;
-	int64_t t0 = 0;
+	int64_t t0 = 0; // när skottet gick
+	int64_t till = 0; // så långt har haglen följts
 	int32_t skott = 0;
 	V3 o, d;
 	V3 rikt[HAGEL];
@@ -205,6 +206,7 @@ private:
 	void animera(Fagel &g, float dt);
 	void falla(Fagel &g, V3 rikt, float kraft, int hagel, float avst, int skott);
 	void svarmsteg(Svarm &q, int64_t ta, int64_t tb);
+	void folj(Svarm &q, int64_t tid, float dt);
 	V3 kapsel(const Fagel &g, V3 lokal) const { return lokal * artpar(g.art).skala; }
 };
 

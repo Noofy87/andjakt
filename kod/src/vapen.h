@@ -121,6 +121,7 @@ public:
 
 	// Vapnets läge vid en tidpunkt. Rekylen är med, så att det man ser och det man träffar alltid är samma sak.
 	Pose pose(const HandIn in[2], int64_t t, const VapenPar &p, bool rekyl = true) const;
+	static Pose enhand(const HandIn &in, const VapenPar &p); // som handen med avtryckaren ensam håller det, i headsetets golvrum
 	void rekyl_vid(int64_t t, float &upp, float &bak, float &sida) const;
 
 	// Vapentråden, 500 gånger i sekunden. Ger true när ett skott gick.
@@ -158,7 +159,7 @@ private:
 
 	VapenLage l;
 	float mal_oppen = 0, v_oppen = 0;
-	int64_t t_oppen = 0, t_stangd = 0, t_patron = 0;
+	int64_t t_oppen = 0, t_stangd = 0, t_patron = 0, t_overens = 0;
 	bool auto_ladda = false;
 	float vick = 0; // hur långt vicket har kommit, rad
 	bool kram_forut = false;

@@ -64,8 +64,8 @@ def godot(flaggor, tid, env=None):
     if "SCRIPT ERROR" in text or "Parse Error" in text:
         ut.append(" FEL  skriptfel, se ovan och i senast.log")
         kod = kod or 1
-    if len(ut) > 160:
-        ut = [*ut[:110], f"… {len(ut) - 160} rader till i senast.log …", *ut[-50:]]
+    if len(ut) > 400:  # felen visas alltid
+        ut = [*ut[:300], f"… {len(ut) - 350} rader till i senast.log …", *(r for r in ut[300:-50] if " FEL " in r), *ut[-50:]]
     print("\n".join(ut))
     return kod
 
