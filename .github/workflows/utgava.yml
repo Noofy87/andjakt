@@ -1,0 +1,26 @@
+# Gör en Release när en tagg som v1.0.0 skickas upp.
+#
+# Appen byggs och signeras på utvecklarens dator (nyckeln finns aldrig på GitHub). Den färdiga filen läggs tillfälligt på
+# grenen "utgava", så att den inte tynger projektets historik. Här hämtas den därifrån, kontrolleras och bifogas i Releasen.
+# Texten är UTGAVA.md.
+name: Utgåva
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hämta appen och skapa Releasen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --depth 1 origin utgava
+          mkdir ut
+          git archive FETCH_HEAD | tar -x -C ut
+          cd ut
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" *.apk SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "Vingslag ${GITHUB_REF_NAME#v} för Quest" --notes-file ../UTGAVA.md
