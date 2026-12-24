@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "jaktkarna_start"
+compatibility_minimum = "4.8"
+
+[libraries]
+
+windows.x86_64 = "res://addons/jaktkarna/windows/jaktkarna.dll"
+android.arm64 = "res://addons/jaktkarna/android/libjaktkarna.so"
