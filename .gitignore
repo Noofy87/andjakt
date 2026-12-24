@@ -1,0 +1,15 @@
+# Sådant som byggs på nytt på varje dator
+spel/.godot/
+spel/addons/jaktkarna/android/
+spel/addons/jaktkarna/windows/
+spel/addons/godotopenxrvendors/
+spel/LICENSER.txt
+__pycache__/
+*.apk
+*.idsig
+
+# Nycklar och lösenord ligger utanför repot. De här raderna är bara ett extra skydd.
+*.p12
+*.jks
+*.keystore
+losenord*
