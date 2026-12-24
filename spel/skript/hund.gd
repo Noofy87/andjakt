@@ -2,7 +2,7 @@ class_name HundVy
 extends Node3D
 ## Skvätt: kroppen, pälsen, det den bär och vad den tar sig för. Själva rörelserna räknas i kärnan (kod/src/hund.cpp).
 
-enum G { STA, SITT, NOSA, STAND, HOPP, RETAS, GASPA, BAR, SKAKA, KLAPPAS, SKALL, LIGG, BUGA, VINKA }
+enum G { STA, SITT, NOSA, STAND, HOPP, UNDRAR, SPANAR, BAR, SKAKA, KLAPPAS, SKALL, LIGG, BUGA, VINKA }
 signal skramt # den har hoppat in i vassen: nu lyfter de
 signal klar(vad: String)
 signal lamnade(art: int)
@@ -188,20 +188,31 @@ func visa_fangst(arter: Array, x: float) -> void:
 	for i in arter.size():
 		var a: int = arter[i]
 		steg.append({till = _bredvid(x, i * .5), fart = 5.0, gor = G.BAR, blick = "du", glad = 1.0, da = func(): bar = a})
-		steg.append({tid = 1.05 if arter.size() == 1 else .8, gor = G.BAR, blick = "du", glad = 1.0, da = func(): _lat("skrock" if _slump.randf() < .3 else "gny", .5)})
+		steg.append({tid = 1.05 if arter.size() == 1 else .8, gor = G.BAR, blick = "du", glad = 1.0, da = func(): _lat("flas", .4)})
 	steg.append({till = Vector3(x * .7, 0, VASSKANT + .2), fart = 5.0, gor = G.BAR, blick = "mal", glad = .9})
 	gor_("fangst", steg)
 
 
-## Sätter sig och skrockar åt en miss.
-func retas(x: float) -> void:
+## Kom tomhänt ur vassen: den letar, ser efter fåglarna som flög och väntar på nästa, som en riktig fågelhund.
+func tomhant(x: float) -> void:
 	_fram_ur_vassen(x)
-	var gaspar := _slump.randf() < .28
-	var steg := [
-		{till = _bredvid(x), fart = 5.0, gor = G.STA, blick = "du", glad = .5, da = func(): bar = -1},
-		{tid = 1.95, gor = G.GASPA if gaspar else G.RETAS, blick = "du", glad = .6, da = func(): _lat("gasp" if gaspar else "skrock", 1.0, .35)},
-		{till = Vector3(x * .7, 0, VASSKANT + .2), fart = 5.0, gor = G.STA, blick = "mal", glad = .6}]
-	gor_("retas", steg)
+	var bort := Vector3(x * 2.0 + _slump.randf_range(-6, 6), 9.0, -30.0)
+	var steg := [{till = _bredvid(x), fart = 4.2, gor = G.STA, blick = "mal", glad = .4, da = func(): bar = -1}]
+	match _slump.randi() % 3:
+		0: # ser efter dem och sedan på dig
+			steg.append({tid = 1.1, gor = G.SPANAR, blick = bort, glad = .35})
+			steg.append({tid = .9, gor = G.UNDRAR, blick = "du", glad = .4, da = func(): _lat("gny", .3)})
+		1: # skakar av sig vattnet
+			steg.append({tid = 1.35, gor = G.SKAKA, blick = "du", glad = .4, da = func():
+				if blot > .3:
+					_lat("skaka", .7)
+					_droppa = 1.2})
+			steg.append({tid = .7, gor = G.SPANAR, blick = bort, glad = .4})
+		_: # nosar en sista gång
+			steg.append({tid = 1.0, gor = G.NOSA, blick = "mal", glad = .5, da = func(): _lat("sniff", .5)})
+			steg.append({tid = 1.0, gor = G.SPANAR, blick = bort, glad = .4})
+	steg.append({till = Vector3(x * .7, 0, VASSKANT + .2), fart = 4.6, gor = G.STA, blick = "mal", glad = .6})
+	gor_("tomhant", steg)
 
 
 func _fram_ur_vassen(x: float) -> void:
@@ -265,10 +276,10 @@ func vid_menyn() -> void:
 
 func hurra() -> void: # perfekt runda
 	gor_("hurra", [{till = Vector3(-.7, 0, -2.6), fart = 4.5, gor = G.STA, blick = "du", glad = 1.0, gap = .6}, {tid = 1.2, gor = G.BUGA, blick = "du", glad = 1.0, gap = .6, da = func(): _lat("skall", .9)},
-		{tid = 1.6, gor = G.VINKA, blick = "du", glad = 1.0, gap = .5}])
+		{tid = 1.6, gor = G.SITT, blick = "du", glad = 1.0, gap = .5}])
 
 
-## Skott åt dess håll. Den duckar, och skrockar sedan åt dig: den går inte att träffa.
+## Skott åt dess håll. Den trycker sig mot marken och ser sig sedan om: den går inte att träffa.
 func skott(o: Vector3, d: Vector3) -> bool:
 	if not visible or _duck > 0:
 		return false
@@ -277,7 +288,6 @@ func skott(o: Vector3, d: Vector3) -> bool:
 	if s < .3 or (o + d * s).distance_to(m) > .48:
 		return false
 	_duck = 1.5
-	_lat("skrock", .9, .7)
 	return true
 
 
@@ -333,7 +343,7 @@ func rita(dt: float) -> void:
 		klappad = 0
 	if _duck > 0:
 		_duck -= dt
-		g = G.LIGG if _duck > .85 else G.RETAS
+		g = G.LIGG if _duck > .55 else G.SPANAR
 		fart = 0
 	gor = g as G
 	karna.hund_mal(till if till != null else plats, fart, g, bl, _glad, _gap)

@@ -16,8 +16,8 @@ enum HGor : int32_t {
 	HG_NOSA, // nosen i gräset
 	HG_STAND, // stelnar till: här är de
 	HG_HOPP, // kastar sig in i vassen
-	HG_RETAS, // räcker ut tungan och skrockar
-	HG_GASPA, // gäspar åt en miss
+	HG_UNDRAR, // sitter med huvudet på sned
+	HG_SPANAR, // står och ser efter fåglarna
 	HG_BAR, // stolt med fågel i munnen
 	HG_SKAKA, // skakar av sig vattnet
 	HG_KLAPPAS, // blundar och njuter

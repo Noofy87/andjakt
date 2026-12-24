@@ -76,6 +76,7 @@ static void klippen(const std::vector<uint8_t> &d) {
 	size_t o = 4 + n, i = 1;
 	int antal = 0, trasiga = 0, sena = 0, heta = 0;
 	float sen_vapen = 0;
+	int antal_vapen = 0;
 	while ((i = j.find("[\"", i)) != std::string::npos) {
 		const size_t e = j.find('"', i + 2);
 		const std::string namn = j.substr(i + 2, e - i - 2);
@@ -105,7 +106,13 @@ static void klippen(const std::vector<uint8_t> &d) {
 			b++;
 		}
 		const float ms = (float)(b / k->kanaler) / 48.f;
-		if (namn.rfind("skott", 0) == 0 || namn.rfind("pistol", 0) == 0 || namn.rfind("hagel", 0) == 0) {
+		// ekot sväller upp mjukt och hörs först en kvarts sekund efter skottet: det mäts som de övriga ljuden
+		bool skott = false;
+		for (const char *v : { "pistol_", "hagel_", "bock_", "sida_", "auto_" }) {
+			skott |= namn.rfind(v, 0) == 0 && namn.find("_eko") == std::string::npos;
+		}
+		antal_vapen += skott;
+		if (skott) {
 			sen_vapen = std::max(sen_vapen, ms);
 			std::printf("       %-14s börjar efter %.2f ms, topp %.2f\n", namn.c_str(), ms, t);
 		} else if (ms > 25.f && k->ramar < 48000 * 6) {
@@ -115,6 +122,7 @@ static void klippen(const std::vector<uint8_t> &d) {
 	}
 	krav(antal > 100 && !trasiga, "alla klipp går att läsa", "%.0f klipp", antal);
 	krav(!heta, "inget klipp är överstyrt", "%.0f", heta);
+	krav(antal_vapen == 15, "alla fem vapnen har tre egna skott", "%.0f skott", antal_vapen);
 	krav(sen_vapen < 1.f, "skotten börjar genast", "som mest %.2f ms", sen_vapen);
 	krav(sena == 0, "övriga ljud börjar genast", "%.0f sena", sena);
 }

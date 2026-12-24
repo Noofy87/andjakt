@@ -177,35 +177,79 @@ def lugnt(fil, sek, hopp=1.0, hog=60):
 
 # ---------------------------------------------------------------- vapnen
 
-def skotten():
-    def ett(fil, t, sek, hojd, dunk, dunkf, tak, eko=False):
-        x = las(VAPEN / fil, t - .06, sek + .1, True)
-        x = borja(x, .06, 10)[:int(sek * HZ)]
-        x = topp(filt(x, hog=55), 1)
-        x = ton(x, hojd) if hojd != 1 else x
-        n = len(x)
-        t_ = np.arange(n) / HZ
-        # Inspelningens smäll är kort. Kroppen lyfts så att den känns i små högtalare, svansen är skogens sak.
-        kropp = 1 + 1.6 * np.exp(-((t_ - .012) / .018) ** 2) + .9 * np.exp(-((t_ - .05) / .04) ** 2)
-        x = np.tanh((x.T * kropp).T * 2.1)
-        d = hull(np.tanh(1.8 * sinus([dunkf * 2.1, dunkf * 1.15, dunkf, dunkf * .9], .30)), .0012, .055)
-        knack = hull(filt(brus(.02), hog=2500), .00008, .0016)
-        y = lagg((x, 0, 1), (d, 0, dunk), (knack, 0, .35))
-        y = y[:n]
-        sv = np.exp(-np.maximum(0, t_ - .10) / .16)
-        y = (y.T * sv).T
-        return sluta(mjukklipp(topp(y, 1.35), tak), .08)
+def press(x, styrka, slapp=.013):
+    """Jämnar ut skillnaden mellan smällen och svansen utan att förvränga: örat hör svansen efter ett skott, men en högtalare
+    som orkar med smällen gör den ohörbar. styrka 0 = orört, 1 = helt jämnt."""
+    a = np.abs(x).max(1)
+    w = int(.0015 * HZ)
+    a = np.lib.stride_tricks.sliding_window_view(np.pad(a, (w // 2, w - 1 - w // 2)), w).max(1)
+    e, k, v = np.empty(len(a)), np.exp(-1 / (slapp * HZ)), 0.
+    for i, q in enumerate(a):
+        v = max(q, v * k)
+        e[i] = v
+    e = np.maximum(e / e.max(), .004)
+    return (x.T * e ** -styrka).T
 
-    ut("pistol_1", ett("Bersa/F_47P.wav", .32, .55, 1.0, .75, 120, .97))
-    ut("pistol_2", ett("Bersa/F_47P.wav", 4.40, .55, 1.0, .75, 118, .97))
-    ut("pistol_3", ett("1911/A_42P.wav", .94, .55, 1.06, .75, 122, .97))
-    ut("hagel_1", ett("Mossberg/N_30P.wav", 1.68, .80, .96, 1.05, 82, .985))
-    ut("hagel_2", ett("Mossberg/N_30P.wav", 4.96, .80, .96, 1.05, 80, .985))
-    ut("hagel_3", ett("Nova/O_21P.wav", .42, .80, .97, 1.05, 84, .985))
-    # Det skogen svarar med: bara mullret, utan den vassa fronten
-    for namn, fil, t, l in (("pistol_eko", "Bersa/F_41P.wav", .42, 2600), ("hagel_eko", "Nova/O_17P.wav", .68, 1700)):
-        x = borja(las(VAPEN / fil, t - .05, .5), .06)
-        ut(namn, sluta(topp(filt(x, lag=l, hog=90), .9), .2))
+
+def skotten():
+    def ett(fil, t, sek, hojd=1., press_=.40, puckel=(), hog=32, driv=1.35, kropp=(.04, -20, 1500)):
+        """Ett riktigt skott från nära håll: tonhöjd, klangfärg, jämnare svans och en mjuk topp. Inspelningarna är gjorda på öppen
+        mark och är nästan bara en knall. Kroppen är samma knall när den studsar mot marken, vattnet och vassen runt omkring:
+        kropp = (hur länge i sekunder, styrka i dB när den börjar, dovhet i Hz)."""
+        x = las(VAPEN / f"{fil}.wav", t - .05, sek * hojd + .15, True)
+        x = ton(x, hojd) if hojd != 1 else x
+        x = borja(filt(x, hog=hog, puckel=puckel), .08, 10)[:int(sek * HZ)]
+        x = topp(press(x, press_), 1)
+        tau, db, dov = kropp
+        n = min(len(x), int(tau * 9 * HZ))
+        s = np.arange(n) / HZ
+        r = np.random.default_rng(int(t * 1000))
+        nara = r.standard_normal((n, 2)) * (np.minimum(1, s / .006) * np.exp(-s / tau))[:, None]
+        knall = x[:int(.02 * HZ)].mean(1)
+        k = 1 << int(np.ceil(np.log2(n + len(knall))))
+        y = np.fft.irfft(np.fft.rfft(nara, k, axis=0) * np.fft.rfft(knall, k)[:, None], k, axis=0)[:n]
+        y = filt(y, lag=dov, hog=45)
+        i0 = int(.008 * HZ)
+        y *= 10 ** (db / 20) / np.sqrt((y[i0:i0 * 3] ** 2).mean())
+        x[:n] += sluta(y, tau * 2)
+        x = topp(x, driv)  # driv: hur mycket av själva spetsen som rundas av
+        return sluta(mjukklipp(x, .985), sek * .55)
+
+    def skogen(x, lag, sek, seed):
+        """Det skogen svarar med: samma skott, utsmetat av tusen stammar. Studsarnas tid och riktning räknas i spelet."""
+        r = np.random.default_rng(seed)
+        n = int(sek * HZ)
+        t = np.arange(n) / HZ
+        svar = r.standard_normal(n) * np.minimum(1, t / .035) * np.exp(-t / (sek * .22))
+        m = x.mean(1)[:int(.25 * HZ)]
+        k = 1 << int(np.ceil(np.log2(n + len(m))))
+        y = np.fft.irfft(np.fft.rfft(m, k) * np.fft.rfft(svar, k), k)[:n]
+        return sluta(topp(filt(y, lag=lag, hog=70), .9), sek * .4)
+
+    # Varje vapen har sin egen inspelning av ett eget gevär.
+    SKOTT = {
+        # pistol: 9 mm, ljus och kort smäll
+        "pistol": ([("Walther PPQ/X_39P", 1.40, 1.), ("Walther PPQ/X_39P", 6.44, 1.), ("Walther PPQ/X_39P", 10.66, 1.)],
+                   dict(kropp=(.020, -19, 3000), sek=.85, press_=.38, puckel=((3000, 1.0, 2.5), (220, .9, -3.0)), hog=70), 3200, .55),
+        # drilling: kaliber 12, fyllig mitt
+        "hagel": ([("Mossberg/N_30P", 1.69, 1.), ("Mossberg/N_30P", 4.96, 1.), ("Mossberg/N_30P", 1.69, .97)],
+                  dict(kropp=(.042, -15, 1500), sek=1.5, press_=.43, puckel=((170, .8, 4.0), (3000, 1.0, -1.5))), 1500, .85),
+        # bockbössa: långa trånga pipor, torr och hård
+        "bock": ([("Model 12/K_22P", .84, 1.07), ("Model 12/K_22P", 7.44, 1.07), ("Model 12/K_22P", .84, 1.04)],
+                 dict(kropp=(.030, -17, 2200), sek=1.2, press_=.36, puckel=((1900, .8, 5.0), (180, .8, -3.5))), 2100, .75),
+        # sida vid sida: korta grova pipor, djup och tung
+        "sida": ([("CD/H_21P", .46, .88), ("CD/H_21P", 3.07, .88), ("CD/H_21P", .46, .91)],
+                 dict(kropp=(.062, -14, 900), sek=1.8, press_=.48, puckel=((95, .8, 6.0), (2500, 1.2, -4.0)), hog=26), 1000, 1.05),
+        # halvautomat: gasen tar udden av smällen, och slutstycket slår
+        "auto": ([("Nova/O_21P", .42, 1.), ("Nova/O_21P", 3.46, 1.), ("Nova/O_21P", .42, 1.03)],
+                 dict(kropp=(.038, -17, 1600), sek=1.3, press_=.40, puckel=((450, .7, 5.0), (120, .8, -2.0), (5000, 1.0, -4.0)), driv=1.6), 1700, .75),
+    }
+    skotten_ = {}
+    for nr, (namn, (kallor, form, lag, ekolangd)) in enumerate(SKOTT.items()):
+        for i, (fil, t, hojd) in enumerate(kallor):
+            skotten_[f"{namn}_{i + 1}"] = ett(fil, t, hojd=hojd, **form)
+        ut(f"{namn}_eko", skogen(skotten_[f"{namn}_1"], lag, ekolangd, 40 + nr))
+    rng.standard_normal(6 * 960)  # så att slumpen bakom de andra ljuden är oförändrad
 
     ut("tomklick", sluta(topp(borja(las(BSB / "1994.aiff", 0, .3), .05), .55), .03))
     a, b = las(BSB / "1985.aiff", .05, .32), las(BSB / "1989.aiff", .17, .26)
@@ -227,18 +271,14 @@ def skotten():
         ut(f"plasthylsa_{i + 1}", sluta(topp(x, .42), .03))
     ut("grepp", sluta(topp(hull(filt(brus(.09), lag=1400, hog=160), .0015, .016), .35), .02))
 
-    # Jaktvapnen. Slumpen läggs tillbaka efteråt, så att de andra ljuden blir precis som förut.
-    slump = rng.bit_generator.state
     metall = lagg((ton(borja(c, .06), 1.18), 0, 1), (ton(borja(e, .06), 1.12), .030, .8), (duns, .030, .35))
     ut("slutstycke", sluta(topp(metall, .8), .04))
-    for i, (f, t) in enumerate((("Model 12/K_17P", .90), ("Model 12/K_17P", 7.04), ("Model 12/K_22P", .83))):  # bockbössan: ljusare, torrare
-        ut(f"bock_{i + 1}", ett(f"{f}.wav", t, .80, 1.05, .95, 88, .985))
-    for i, t in enumerate((.78, 4.56, 7.94)):  # sida vid sida: djupast av dem
-        ut(f"sida_{i + 1}", ett("Mossberg/N_26P.wav", t, .80, .88, 1.2, 74, .985))
-    for i, (f, t) in enumerate((("Nova/O_17P", .68), ("Nova/O_17P", 3.70), ("Nova/O_21P", 3.45))):  # halvautomaten: slutstycket går i skottet
-        x = ett(f"{f}.wav", t, .80, 1.03, .90, 90, .97)
-        ut(f"auto_{i + 1}", mjukklipp(lagg((x, 0, 1), (topp(metall, 1), .045, .20))[:len(x)], .985))
-    rng.bit_generator.state = slump
+    bak, fram = topp(ton(borja(c, .06), 1.05), 1), topp(ton(borja(e, .06), 1.2), 1)
+    for i in range(3):  # slutstycket går bakåt och slår igen: det är så en halvautomat känns igen
+        x = skotten_[f"auto_{i + 1}"]
+        skotten_[f"auto_{i + 1}"] = mjukklipp(lagg((x, 0, 1), (bak, .034, .36), (fram, .098 + .004 * i, .46))[:len(x)], .985)
+    for namn, x in skotten_.items():
+        ut(namn, x)
 
 
 # ---------------------------------------------------------------- fåglar, hund och träffar
@@ -246,9 +286,7 @@ def skotten():
 def djuren():
     for i, (t, l, k) in enumerate(((.34, .36, 1.), (.76, .37, 1.), (1.21, .56, 1.), (1.85, .27, 1.), (18.26, .60, .98), (19.40, .38, 1.02), (19.86, .38, 1.0))):
         ut(f"kvack_{i + 1}", sluta(topp(filt(borja(las(BSB / "0276.aiff", t, l), .06), hog=250), .8), .05))
-    k1, k2, k3 = (KLIPP[f"kvack_{i}"][0].astype(float) for i in (1, 2, 5))
-    # Flyr: en fallande serie som låter som ett gott skratt
-    ut("hanskratt", sluta(topp(lagg((k3, 0, 1), (ton(k1, 1.02), .42, .9), (ton(k2, .98), .66, .8), (ton(k1, .94), .88, .7), (ton(k2, .90), 1.08, .55), (ton(k1, .86), 1.27, .42)), .8), .08))
+    k3 = KLIPP["kvack_5"][0].astype(float)
     # Krickan visslar kort och klart, knipan knarrar
     for i, f in enumerate((2950, 3120, 2860)):
         x = np.zeros(int(.34 * HZ))
@@ -304,16 +342,7 @@ def djuren():
         ut(f"skall_{i + 1}", sluta(topp(filt(borja(las(BSB / f"{f}.aiff", t, l), .05), hog=140), .9), .06))
     for i, (f, t, l) in enumerate((("0784", .07, .24), ("0784", 3.21, .28), ("0784", 6.73, .28), ("1095", 2.77, .23), ("1095", 13.08, .22))):
         ut(f"sniff_{i + 1}", sluta(topp(filt(borja(las(BSB / f"{f}.aiff", t, l), .05), hog=300), .5), .05))
-    pust = [borja(las(BSB / "2354.aiff", t, l), .05) for t, l in ((.04, .16), (1.78, .16), (2.84, .17))]
-    x, tid = [], 0.
-    for i in range(7):  # skrockar: korta väsande hostningar som faller i ton
-        p = filt(ton(pust[i % 3], 1.42 - .055 * i), lag=3600, hog=380)
-        p = p * hull(np.ones(len(p)), .008, .05)
-        v = hull(filt(brus(.09), lag=5200, hog=900), .012, .025)
-        x += [(topp(p, 1), tid, .8 - .06 * i), (topp(v, 1), tid + .01, .30 - .02 * i)]
-        tid += .118 + .006 * i
-    ut("skrock", sluta(topp(lagg(*x), .75), .06))
-    ut("gasp", sluta(topp(filt(ton(las(BSB / "2450.aiff", .12, 1.4), 1.32), hog=300), .45), .3))
+    rng.standard_normal(7 * int(.09 * HZ))  # så att slumpen bakom de andra ljuden är oförändrad
     ut("yla", sluta(topp(filt(las(BSB / "2451.aiff", .10, 2.1), hog=150), .7), .3))
     ut("gny", sluta(topp(filt(ton(las(BSB / "2450.aiff", .55, .8), 1.75), hog=450), .38), .2))
     ut("morr", sluta(topp(las(BSB / "1060.aiff", .32, .42), .5), .1))

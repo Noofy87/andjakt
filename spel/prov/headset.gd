@@ -20,6 +20,11 @@ var _tyst := 0.0
 
 func _ready() -> void:
 	udp.connect_to_host("127.0.0.1", PORT)
+	if OS.get_environment("ANDJAKT_VAD") == "ogon": # börjar med de största bildbuffertarna, så att alla storlekar provas
+		var s := Spara.new()
+		s.ladda()
+		s.satt("kvalitet", 0)
+		s.skriv()
 	app = load("res://start.tscn").instantiate()
 	app.halv = true
 	add_child(app)
@@ -264,6 +269,31 @@ func _spela() -> void:
 	await vanta(4.0)
 	kolla(app.karna.xr_igang(), "headsetet av och på: handtråden går igen")
 	kolla(await skjut_pa("huvud", 12.0) and app.meny.sida == "huvud", "spelet lever efter pausen", app.meny.sida)
+	await vanta(1.0)
+	# mellan rundorna: handen ligger kvar på hunden hela tiden, och nästa runda kommer ändå
+	await skjut_pa("lage_klassiskt")
+	await vanta(1.0)
+	app.karna.rensa(false)
+	app.spelet._efter.clear()
+	app.spelet.uppe.clear()
+	app.spelet.resultat.fill(2)
+	app.spelet.tagna = 10
+	app.spelet._runda_klar()
+	var klappad := {v = 0.0}
+	await vanta(45.0, func():
+		var o: Vector3 = app.hund.huvud
+		_order("fast -1")
+		_hand(0, Transform3D(Basis.IDENTITY, o), Vector3.ZERO, .05, app.karna.varld_ns())
+		_hand(1, Transform3D(Basis.looking_at(Vector3(.3, -1, -.5)), Vector3(.3, .8, -.3)), Vector3.ZERO, .05, app.karna.varld_ns())
+		klappad.v = maxf(klappad.v, app.hund.klappad)
+		return app.spelet.runda == 2)
+	kolla(klappad.v > 2.0 and app.spelet.runda == 2, "klappa hunden mellan rundorna: nästa runda börjar", "klappad %.1f s" % klappad.v)
+	vad = "and"
+	await vanta(90.0, func(): return app.spelet.tagna >= 1)
+	kolla(app.spelet.tagna >= 1, "runda 2 går att spela", "%d tagna" % app.spelet.tagna)
+	vad = ""
+	await knapp(1, "b")
+	await skjut_pa("huvud")
 	await vanta(1.0)
 	# hagelgevär i fri jakt, hunden hämtar
 	await skjut_pa("vapen")

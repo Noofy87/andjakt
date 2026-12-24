@@ -1,16 +1,16 @@
-Den första versionen av Vingslag, ett andjaktsspel i VR för Quest 3. Appen är fristående och fungerar utan internet.
+Den första versionen som är ändrad efter prov i ett riktigt headset. Appen är fristående och fungerar utan internet.
 
-**Installera:** ladda ner `Vingslag-1.0.0.apk` nedan och installera filen med SideQuest, Meta Quest Developer Hub eller `adb install`.
-Utvecklarläget behöver vara på. Appen ligger sedan under Okända källor.
+**Installera:** ladda ner `Vingslag-1.1.0.apk` nedan och installera filen med SideQuest, Meta Quest Developer Hub eller `adb install -r`.
+Den läggs ovanpå den gamla versionen, och inställningar och topplista blir kvar. Appen ligger under Okända källor.
 
-### Det här finns med
-- Fem vapen med riktiga riktmedel: en trepipig pistol som träffar direkt längs siktlinjen, och fyra hagelgevär för två händer där
-  haglen sprids och behöver tid på sig att nå fram: drilling, bockbössa, sida vid sida och halvautomat
-- Klassiskt, lerduvor, fri jakt och träning på 5, 15 och 30 meter. Poäng, combo, träffprocent och topplista
-- Gräsand, kricka och knipa med olika fart, storlek och poäng, och en sällsynt gäst
-- Hunden Skvätt, en springer spaniel som spårar, skrämmer upp, hämtar, retas och går att klappa
-- En våtmark i gryning, dag, solnedgång och höst, eller ditt eget rum där en vägg öppnas mot vassen
-- Vänsterhänt, sittande, svårighet, greppvinkel, vibration, ljudnivåer och lasersikte. Allt sparas
+### Nytt i 1.1.0
+- **Nya vapenljud.** Skotten är omgjorda från grunden ur riktiga inspelningar, en egen för varje vapen: pistolen är ljus och kort,
+  drillingen fyllig, bockbössan torr och hård, sida vid sida djup och tung, och halvautomaten har slutstycket som slår. Varje vapen har
+  också sitt eget eko från skogen
+- **Nästa runda börjar alltid.** Man behöver inte klappa hunden. Skjut på skylten, tryck på en knapp eller vänta tolv sekunder
+- **Bildens upplösning höjs inte längre mitt i spelet**, eftersom det kan ha fått bilden att stanna i 1.0.0.
+  Den ställs in när spelet startar
+- **Skvätt skrattar inte åt missar.** Han kommer tomhänt ur vassen, ser efter änderna, skakar av sig vattnet och letar vidare
 
 ### Styrning
 Avtryckaren skjuter. Vicka pipan nedåt och upp igen för att ladda om, eller tryck A eller X. B eller Y ger paus och meny. I menyn skjuter
@@ -18,7 +18,7 @@ du på skyltarna, och under **Vapen** väljer du vapen. För den fria handen til
 Meta-knappen för att ställa världen framför dig igen.
 
 ### Provat och oprovat
-Skotten, flykten, ljudet, menyerna och alla spellägen är provade på en dator, med hela appen mot ett låtsasheadset. I ett riktigt headset
-är den här versionen **inte provad än**. Det gäller bilder per sekund, ljudets fördröjning, genomsikten och hur vibrationen känns. Bilderna
-per sekund och tiden från avtryckare till ljud mäter appen själv: Inställningar → Mätvärden. Vad som är provat, med siffror, står i
+Version 1.0.0 är spelad i ett Quest 3. Ändringarna i 1.1.0 är provade på en dator, med hela appen mot ett låtsasheadset, men **inte i
+headsetet än**. Ljuden är mätta men inte avlyssnade. Bilderna per sekund och tiden från avtryckare till ljud mäter appen själv:
+Inställningar → Mätvärden. Vad som är provat, med siffror, står i
 [PROVAT.md](https://github.com/Noofy87/andjakt/blob/main/PROVAT.md).

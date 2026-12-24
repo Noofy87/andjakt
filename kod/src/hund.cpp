@@ -130,26 +130,21 @@ Lek Hund::onskad() const {
 			q.gap = .5f;
 			q.bryn = .4f;
 		} break;
-		case HG_RETAS: { // sätter sig, lägger huvudet på sned, räcker ut tungan och skrockar så att hela kroppen skakar
-			q = { -.232f, .62f, -.012f, .52f, -.24f, -.22f, .34f, .2f, -.1f, .55f, 0, 0, .8f, .0f, 0, 0, 1, .02f };
-			const float skratt = mjuk(.35f, .5f, a) * (1 - mjuk(1.75f, 1.95f, a)), sk = .5f + .5f * std::sin(a * 24.f);
-			q.gap = skratt * (.45f + .35f * sk);
-			q.tunga = skratt * 1.0f;
-			q.brost_h -= skratt * .018f * sk;
-			q.huvud += skratt * .12f * sk;
-			q.blund = skratt * .55f;
-			q.luta = .34f * (std::fmod(a, 1.1f) < .55f ? 1.f : .6f);
-		} break;
-		case HG_GASPA: {
-			q = { -.232f, .62f, -.012f, .52f, -.28f, -.30f, 0, 0, -.4f, .05f, 0, 0, -.1f, .15f, 0, 0, 1, .02f };
-			const float g = mjuk(.3f, .8f, a) * (1 - mjuk(1.5f, 1.9f, a));
-			q.gap = 1.35f * g;
-			q.tunga = .75f * g;
-			q.blund = std::max(.2f, g);
-			q.huvud += .42f * g;
-			q.bryn = .7f * g;
-			q.ora = -.5f * g;
-		} break;
+		case HG_UNDRAR: // sitter stilla, lyssnar med huvudet på sned
+			q = { -.232f, .62f, -.012f, .52f, -.22f, -.24f, 0, .3f, .25f, .22f, 0, 0, .45f, 0, 0, 0, 1, .02f };
+			q.luta = .26f * mjuk(.12f, .42f, a);
+			break;
+		case HG_SPANAR: // står med huvudet högt och öronen framåt
+			q.hals = .16f;
+			q.huvud = .02f;
+			q.brost_h = .008f;
+			q.svans = .35f;
+			q.vift = .12f;
+			q.ora = .4f;
+			q.bryn = .35f;
+			q.gap = 0;
+			q.tunga = 0;
+			break;
 		case HG_BAR: // stolt: huvudet högt
 			q.hals = .22f;
 			q.huvud = .02f;
@@ -225,7 +220,7 @@ void Hund::steg(float dt) {
 	const V3 dit{ mal.x - p.x, 0, mal.z - p.z };
 	const float kvar = langd(dit);
 	float v = mal_fart;
-	const bool still = gor == HG_SITT || gor == HG_RETAS || gor == HG_GASPA || gor == HG_LIGG || gor == HG_BUGA || gor == HG_VINKA || gor == HG_SKAKA || gor == HG_KLAPPAS || gor == HG_STAND;
+	const bool still = gor == HG_SITT || gor == HG_UNDRAR || gor == HG_SPANAR || gor == HG_LIGG || gor == HG_BUGA || gor == HG_VINKA || gor == HG_SKAKA || gor == HG_KLAPPAS || gor == HG_STAND;
 	if (still || kvar < .04f) {
 		v = 0;
 	} else {
@@ -235,7 +230,7 @@ void Hund::steg(float dt) {
 	float mal_r = rikt;
 	if (kvar > .06f && v > .05f) {
 		mal_r = std::atan2(-dit.x, -dit.z);
-	} else if (!still || gor == HG_SITT || gor == HG_RETAS || gor == HG_GASPA || gor == HG_VINKA || gor == HG_BUGA || gor == HG_KLAPPAS) { // vänder sig mot det den tittar på
+	} else if (!still || gor == HG_SITT || gor == HG_UNDRAR || gor == HG_SPANAR || gor == HG_VINKA || gor == HG_BUGA || gor == HG_KLAPPAS) { // vänder sig mot det den tittar på
 		const float r = std::atan2(-(blick.x - p.x), -(blick.z - p.z));
 		float d = std::remainder(r - rikt, 2 * PI);
 		if (std::fabs(d) > .35f || sving != 0) {
@@ -272,7 +267,7 @@ void Hund::steg(float dt) {
 	const Lek m = onskad();
 	const float *mf = (const float *)&m;
 	float *lf = (float *)&l;
-	const float k = 1.f - std::exp(-dt * (gor == HG_HOPP || gor == HG_SKALL || gor == HG_RETAS ? 22.f : (gor == HG_STAND ? 14.f : 8.f)));
+	const float k = 1.f - std::exp(-dt * (gor == HG_HOPP || gor == HG_SKALL ? 22.f : (gor == HG_STAND ? 14.f : 8.f)));
 	for (size_t i = 0; i < sizeof(Lek) / sizeof(float); i++) {
 		lf[i] += (mf[i] - lf[i]) * k;
 	}
@@ -333,7 +328,8 @@ void Hund::steg(float dt) {
 	const Kv qhu = mul(axelvinkel({ 0, 1, 0 }, hy * .55f), mul(axelvinkel({ 1, 0, 0 }, l.huvud + hn * .65f - l.hals * .55f - brostlut * .45f - nick_steg * .8f), axelvinkel({ 0, 0, 1 }, l.luta + skak * .8f * std::sin(t * 52.f - 2.2f))));
 	b[HB_HUVUD] = mul(b[HB_HALS], kring(vila::huvud, qhu));
 	const float flas = gap > .3f && gor != HG_SKALL && gor != HG_BAR ? .10f * std::sin(t * 17.f) : 0.f;
-	const float ka = klamp(l.gap + flas * std::min(1.f, l.gap * 2.f), 0.f, 1.4f) * .46f;
+	const float stangd = gor == HG_BAR ? 0.f : .055f * (1.f - std::min(1.f, l.gap * 5.f)); // läpparna möts när munnen är stängd
+	const float ka = klamp(l.gap + flas * std::min(1.f, l.gap * 2.f), 0.f, 1.4f) * .46f - stangd;
 	b[HB_KAKE] = mul(b[HB_HUVUD], kring(vila::kake, axelvinkel({ 1, 0, 0 }, -ka)));
 	tunga_ut = klamp(l.tunga, 0.f, 1.2f) * (1 + flas * 1.2f); // den böjs över tänderna i spel/shader/hund.gdshader
 	b[HB_TUNGA] = b[HB_KAKE];

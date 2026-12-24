@@ -1,7 +1,9 @@
 # Provat och oprovat
 
-Version 1.0.0, 24 december 2026. Allt nedan är kört på en vanlig dator. **Appen är inte provad i ett riktigt headset**, för datorn som
-byggde den hade inget headset anslutet.
+Version 1.1.0, 24 december 2026. Allt nedan är kört på en vanlig dator. Version 1.0.0 är spelad i ett Quest 3. Det gav tre ändringar:
+nya vapenljud, en väg vidare mellan rundorna som inte går att fastna i, och en hund som inte skrattar. **Ändringarna i 1.1.0 är inte
+provade i headsetet än**, och datorn som byggde appen hade inget headset anslutet. Varför bilden stannade i 1.0.0 är därför inte bevisat:
+de två troliga orsakerna är borttagna, en skylt som bad spelaren klappa hunden och ett byte av upplösning mitt i spelet.
 
 ## Det som bara headsetet kan visa
 
@@ -12,7 +14,7 @@ byggde den hade inget headset anslutet.
 | Vibrationen, greppvinkeln och hur tungt vapnet känns | Känn efter. Greppvinkeln ställs in under Inställningar → Greppvinkel |
 | Genomsikten: ljuset på hunden och vapnet i ditt rum | Plats → Ditt rum |
 | Kantutjämningen när båda ögonen ritas i ett svep. Datorns grafikkort klarar inte de två tillsammans | Titta på vasstrån och gevärspipor: kanterna ska vara lena |
-| Hur ljuden och musiken låter | De är mätta men aldrig avlyssnade av en människa |
+| Hur ljuden och musiken låter | Ljuden i 1.0.0 lät inte verkliga i headsetet. De nya skotten är mätta men inte avlyssnade av en människa |
 
 Räcker inte grafikkraften sänker appen själv detaljerna stegvis: först växterna längst bort och skärpan i utkanten av synfältet, sedan
 upplösningen och sist gräset närmast. Samma värden skrivs i loggen var tionde sekund: `adb logcat -s godot | findstr VINGSLAG`.
@@ -39,9 +41,9 @@ Innehållet i den färdiga APK:n mot låtsasheadsetet (`prov_spel.py apk`), som 
 
 | Prov | Resultat |
 |---|---|
-| 39 skott jämförda med headsetets eget facit | 0,000 ms och 0,000 grader fel, inget skott saknas |
+| 57 skott jämförda med headsetets eget facit | 0,000 ms och 0,000 grader fel, inget skott saknas |
 | Tavlorna på 5, 15 och 30 meter | mitt i, 0,00 cm |
-| Avläsning av handkontrollen | 762 gånger per sekund (målet är 500) |
+| Avläsning av handkontrollen | 617 gånger per sekund (målet är 500) |
 | Headsetets klocka hoppar en timme mitt i en runda | rättas direkt, och änderna träffas som förut |
 
 Skotten är siktade av ett program. De visar att spelet räknar rätt, inte hur lätt det är att träffa för hand.
@@ -75,12 +77,13 @@ Det visar att mätvärdet i headsetet går att lita på. Hur stort det blir vet 
 | Prov | Resultat |
 |---|---|
 | Menyn skjuts på: alla sidor, vapen och inställningar, sparas och läses tillbaka. Alla texter får plats | 66 prov, 0 fel |
-| Klassiskt: två hela rundor med vart och ett av de fem vapnen, en och två änder, paus, förlust, topplista | 13 prov, 0 fel |
+| Klassiskt: två hela rundor med vart och ett av de fem vapnen, en och två änder, paus, förlust, topplista | 22 prov, 0 fel |
+| Mellan rundorna: vänta, klappa Skvätt hela tiden, skjuta på skylten, trycka på A eller B, stå med öppet vapen | nästa runda börjar alltid, senast efter 12 sekunder |
 | Lerduvor: två hela rundor med vart och ett av de fem vapnen | 5 prov, 0 fel |
-| Fri jakt, i våtmarken och i eget rum. Skvätt spårar, hämtar, retas och klappas. Änderna flyger in och ut genom öppningen, aldrig genom väggen | 7 prov, 0 fel |
+| Fri jakt, i våtmarken och i eget rum. Skvätt spårar, hämtar, kommer tomhänt och klappas. Inga skratt finns kvar. Änderna flyger in och ut genom öppningen, aldrig genom väggen | 10 prov, 0 fel |
 | Träning: alla tre övningarna | 6 prov, 0 fel |
-| En apa som trycker, skjuter och pausar på måfå | 13 minuter spelad tid, 64 pauser, spelet låser sig aldrig |
-| Innehållet i den färdiga APK:n genom OpenXR: meny, paus, systemmeny, headset av och på, vapenbyte, eget rum, träning | 17 prov, 0 fel |
+| En apa som trycker, skjuter och pausar på måfå | 14 minuter spelad tid, 62 pauser, spelet låser sig aldrig |
+| Innehållet i den färdiga APK:n genom OpenXR: meny, paus, systemmeny, headset av och på, vapenbyte, eget rum, träning | 19 prov, 0 fel |
 
 ## Bilden
 
@@ -94,10 +97,10 @@ Räknat på datorn med samma innehåll som i headsetet, per öga:
 | Vy | Ritanrop | Trianglar |
 |---|---|---|
 | Våtmarken rakt fram | 50 | 142 000 |
-| Under spel, med vart och ett av de fem vapnen | 65 till 68 | 273 000 till 278 000 |
+| Under spel, med vart och ett av de fem vapnen | 66 till 68 | 275 000 till 281 000 |
 | Menyn | 91 till 93 | 361 000 till 365 000 |
 | Vapensidan i menyn, med alla fem vapnen | 87 till 89 | 487 000 till 491 000 |
-| Skvätt på nära håll | 64 till 72 | 419 000 till 468 000 |
+| Skvätt på nära håll | 63 till 72 | 410 000 till 468 000 |
 
 Växterna är genomskinliga kort, och det är de som kostar mest. De ritas i medeltal 2,4 gånger per bildpunkt rakt fram och som mest 30
 gånger där vassen är som tätast. Strån som aldrig syns från bryggan är borträknade i förväg (`verktyg/gallra.py`), annars hade siffrorna
@@ -109,7 +112,7 @@ Bilder per sekund på datorn säger inget om headsetet och redovisas därför in
 
 | | |
 |---|---|
-| Fil | `Vingslag-1.0.0.apk`, 80 MB |
+| Fil | `Vingslag-1.1.0.apk`, 82 MB |
 | Paketnamn | `io.github.noofy87.andjakt.quest` |
 | Signatur | v2 och v3, läst tillbaka med Androids eget verktyg |
 | Behörigheter | OpenXR och att dölja spelgränsen i eget rum. Ingen internetbehörighet |

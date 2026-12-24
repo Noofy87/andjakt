@@ -208,6 +208,11 @@ func _mellan(e: Dictionary) -> void:
 	_knapp("nasta", e.knapp, 0, .72, 2.4, .46, {liten = e.liten})
 
 
+func rakna(t: String) -> void: # sekunderna till nästa runda
+	if sida == "mellan" and _s.has("nasta") and _s.nasta.texter.l.text != t:
+		_s.nasta.texter.l.text = t
+
+
 func _slut(e: Dictionary) -> void:
 	var s := sk.ny("tavla", Vector3(0, 1.70, Z), 3.1, 1.36, {klickbar = false, farg = Skyltar.BRUN, tackning = .95, vanta = .01})
 	sk.stolpar(s, 1.3, .1)

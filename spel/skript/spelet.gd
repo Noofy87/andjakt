@@ -6,7 +6,8 @@ signal sida(vad: String, extra: Dictionary) # be menyn visa något
 
 const KRAV := [5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10]
 const POANG := [100, 100, 250, 200, 1000]
-const LATEN := [["kvack", "hanskratt"], ["kvack"], ["kricka"], ["knipa"], ["kvack", "kricka"]]
+const VILA := 12.0 # sekunder mellan rundorna, sedan börjar nästa av sig själv
+const LATEN := [["kvack"], ["kvack"], ["kricka"], ["knipa"], ["kvack", "kricka"]]
 const TON := [1.0, 1.06, 1.0, 1.0, 1.22]
 const TRAFFYTA := [1.9, 1.35, 1.0]
 const FART := [.86, 1.0, 1.14]
@@ -38,6 +39,7 @@ var resultat: Array[int] = [] # 0 väntar, 1 i luften, 2 träffad, 3 kom undan
 var uppe := {} # id -> {nr, art, klar, last, lat}
 var fangst := {} # det man tagit i fri jakt, per art
 var pausad := false
+var nasta_om := -1.0 # sekunder tills nästa runda, -1 = räknar inte
 var last := false: # under ett släpp finns tre skott: det som inte ryms i vapnet ligger i fickan
 	set(n):
 		last = n
@@ -137,6 +139,7 @@ func _rensa() -> void:
 	_skott = 0
 	pausad = false
 	last = false
+	nasta_om = -1.0
 	fas = ""
 	_rubriktid = 0
 	for r in _ringar:
@@ -198,6 +201,9 @@ func _svarighet() -> float:
 
 
 func nasta() -> void:
+	if fas != "mellan": # två skott på samma skylt ger bara en ny runda
+		return
+	nasta_om = -1.0
 	runda += 1
 	sk.tom()
 	_runda()
@@ -282,7 +288,7 @@ func _slappet_slut() -> void:
 	uppe.clear()
 	if _fangat.is_empty():
 		bommar_i_rad += 1
-		hund.retas(_x)
+		hund.tomhant(_x)
 	else:
 		bommar_i_rad = 0
 		hund.visa_fangst(_fangat.duplicate(), _x)
@@ -291,7 +297,7 @@ func _slappet_slut() -> void:
 func _hund_klar(s: String) -> void:
 	if pausad or not igang():
 		return
-	if s in ["fangst", "retas"] and fas == "visar":
+	if s in ["fangst", "tomhant"] and fas == "visar":
 		_vidare()
 	elif s == "hamtar" and lage == "fri":
 		if _hamtas.is_empty():
@@ -329,15 +335,20 @@ func _runda_klar() -> void:
 		else:
 			hund.hos_dig()
 		_sen(2.7, func():
+			nasta_om = VILA
 			sida.emit("mellan", {rubrik = "Runda %d klar" % runda, rader = [["Träffar", "%d av 10" % tagna], ["Träffprocent", "%d %%" % procent()], ["Poäng", str(poang)]],
-				knapp = "Runda %d" % (runda + 1), liten = "krav: %d av 10  ·  klappa Skvätt först" % KRAV[mini(runda, KRAV.size() - 1)]}))
+				knapp = "Runda %d" % (runda + 1), liten = vantetext()}))
 	else:
 		fas = "slut"
 		rubrik("Det räckte inte", "%d av 10, kravet var %d" % [tagna, k], 2.8)
 		ljud.jingel("forlust", .8)
 		if lage == "klassiskt":
-			hund.retas(_x)
+			hund.tomhant(_x)
 		_sen(3.2, func(): _slut())
+
+
+func vantetext() -> String:
+	return "krav: %d av 10  ·  börjar om %d s" % [KRAV[mini(runda, KRAV.size() - 1)], ceili(maxf(0.0, nasta_om))]
 
 
 func topplage() -> String:

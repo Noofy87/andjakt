@@ -111,9 +111,9 @@ Licensen: <https://bigsoundbank.com/licenses.html>. Ljuden är klippta, blandade
 
 ## Skotten: The Free Firearm Sound Library, CC0
 
-Inspelat av Ben Jaszczak, Brian Nelson, Kevin Heras och Matthew Nanney. Från mapparna 1911, Bersa, Model 12, Mossberg och Nova.
-<https://opengameart.org/content/the-free-firearm-sound-library>. Skotten är klippta så att de börjar direkt, och ekot från
-skogsbrynet är ett eget ljud.
+Inspelat av Ben Jaszczak, Brian Nelson, Kevin Heras och Matthew Nanney. Från mapparna CD, Model 12, Mossberg, Nova och Walther PPQ.
+<https://opengameart.org/content/the-free-firearm-sound-library>. Skotten är klippta så att de börjar direkt. Varje vapen i
+spelet har sin egen inspelning, och studsarna mot mark, vatten och skog är uträknade ur samma inspelning.
 
 ## Typsnitt
 

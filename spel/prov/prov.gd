@@ -282,7 +282,7 @@ func prov_meny(_a) -> void:
 ## Ingen text får sticka ut över skylten eller krocka med en annan.
 func prov_texter(_a) -> void:
 	var sidor := {huvud = {}, vapen = {}, inst = {}, topp = {}, traning = {}, paus = {}, sikta = {},
-		mellan = {rubrik = "Runda 10 klar", rader = [["Träffar", "10 av 10"], ["Träffprocent", "100 %"], ["Poäng", "128 450"]], knapp = "Runda 11", liten = "krav: 10 av 10  ·  klappa Skvätt först"},
+		mellan = {rubrik = "Runda 10 klar", rader = [["Träffar", "10 av 10"], ["Träffprocent", "100 %"], ["Poäng", "128 450"]], knapp = "Runda 11", liten = "krav: 10 av 10  ·  börjar om 12 s"},
 		slut = {rubrik = "På topplistan!", bra = true, rader = [["Poäng", "128 450"], ["Runda", "11"], ["Träffprocent", "100 %"], ["Längsta svit", "104"]]}, namn = {plats = 5, poang = 128450}}
 	for v in [[0, false, 0, 0, "gryning"], [3, true, 1, 2, "solnedgang"], [4, true, 2, 1, "host"]]:
 		app.v.vapen = v[0]
@@ -373,6 +373,7 @@ func prov_klassiskt(_a) -> void:
 		await skjut_pa("lage_klassiskt")
 		var r := await _spela_rundor(namn, 2, 400)
 		kolla(r.rundor == 2 and r.sida == "mellan", "klassiskt med %s: två rundor" % namn, str(r))
+	await prov_mellan(_a)
 	# paus mitt i
 	app._knapp("by_button")
 	app.meny.stang()
@@ -411,6 +412,53 @@ func prov_klassiskt(_a) -> void:
 	await skjut_pa("huvud")
 	await kor(1.0)
 	kolla(app.meny.sida == "huvud", "tillbaka till menyn", app.meny.sida)
+
+
+## Mellan rundorna: hunden får klappas hur länge som helst, men det krävs aldrig, och nästa runda kommer alltid.
+func prov_mellan(_a) -> void:
+	app.v.vapen = 1
+	app.v.tva = true
+	traffsaker = .0035
+	for satt in ["vänta", "klappa", "knappen A", "knappen B", "skylten", "öppet vapen"]:
+		app.huvudmeny()
+		await kor(1.2)
+		app.meny.stang()
+		app.spelet.starta("klassiskt")
+		var r := await _spela_rundor(satt, 1, 400)
+		if r.sida != "mellan":
+			kolla(false, "mellan rundorna: " + satt, "kom inte dit: %s" % r)
+			continue
+		var t0 := tid
+		var ryckt := 0.0
+		if satt == "knappen A":
+			await kor(1.0)
+			app._knapp("ax_button")
+		elif satt == "knappen B":
+			await kor(1.0)
+			app._knapp("by_button")
+		elif satt == "skylten":
+			await skjut_pa("nasta")
+		elif satt in ["klappa", "öppet vapen"]:
+			while app.spelet.runda == 1 and tid - t0 < 30.0: # handen på huvudet hela tiden, vapnet mot marken
+				app.kamera.global_position = oga
+				hall(Vector3(.6, 0, -1.2))
+				karna.prov_hand(0, app.origo.transform.affine_inverse() * (app.hund.huvud if satt == "klappa" else oga), Quaternion.IDENTITY, Vector3.ZERO, 0, 0, true)
+				if satt == "öppet vapen" and tid - t0 > 1.0 and tid - t0 < 1.0 + BILD:
+					karna.vapen_knapp()
+				ryckt = maxf(ryckt, app.hund.klappad)
+				karna.prov_steg(BILD)
+				app.bild(BILD)
+				tid += BILD
+				if Engine.get_process_frames() % 2 == 0 or int(tid * 90) % 45 == 0:
+					await get_tree().process_frame
+			kolla(satt != "klappa" or ryckt > 2.0, "klappar mellan rundorna", "%.1f s" % ryckt)
+		await kor(20.0, func(): return app.spelet.runda == 2)
+		var tog := tid - t0
+		var igang: bool = await kor(20.0, func(): return app.spelet.fas == "flyger")
+		kolla(app.spelet.runda == 2 and igang and tog < 14.0 and not app.meny.oppen(), "runda 2 börjar: " + satt, "efter %.1f s" % tog)
+	# två knapptryck samtidigt ska inte hoppa över en runda
+	app.spelet.nasta()
+	kolla(app.spelet.runda == 2, "ingen runda hoppas över")
 
 
 ## En apa vid kontrollerna: skjuter på vilken skylt som helst, pausar, laddar om och byter plats när som helst. Pausen ska alltid
@@ -592,6 +640,8 @@ func prov_fri(_a) -> void:
 		karna.prov_steg(BILD)
 		app.bild(BILD)
 	kolla(app.hund._duck > 0, "hunden duckar för skott", "gör %d" % app.hund.gor)
+	for n in ["skrock", "gasp", "hanskratt"]:
+		kolla(not app.ljud.id.has(n), "inget skratt: " + n)
 	avtryck = 0.0
 
 
@@ -801,7 +851,7 @@ func bild_hund(n, d) -> void:
 	app.hund.gom()
 	app.hund.hos_dig()
 	await kor(7.0)
-	var g := {sta = 0, sitt = 1, nosa = 2, stand = 3, retas = 5, gaspa = 6, bar = 7, klappas = 9, ligg = 11, buga = 12, vinka = 13}
+	var g := {sta = 0, sitt = 1, nosa = 2, stand = 3, undrar = 5, spanar = 6, bar = 7, klappas = 9, ligg = 11, buga = 12, vinka = 13}
 	if d.size() > 2 and g.has(d[2]):
 		app.hund.gor_("hos", [{tid = 60.0, gor = g[d[2]], blick = "du", glad = 1.0, gap = .4}])
 		if d[2] == "bar":

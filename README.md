@@ -1,7 +1,7 @@
 # Vingslag
 
-**Andjakt i vassen, för Meta Quest 3.** Änder lyfter ur vassen, du har tre skott och ont om tid, och hunden Skvätt har åsikter om
-resultatet. En fristående app: inget internet, inget konto, ingen reklam.
+**Andjakt i vassen, för Meta Quest 3.** Änder lyfter ur vassen, du har tre skott och ont om tid, och hunden Skvätt spårar, skrämmer
+upp och hämtar. En fristående app: inget internet, inget konto, ingen reklam.
 
 ![Menyn i gryningen](bilder/meny.jpg)
 
@@ -15,10 +15,10 @@ Bilderna kommer från spelets egen motor på en dator, inte från headsetet. Rum
 
 ## Installera
 
-1. Ladda ner `Vingslag-1.0.0.apk` från [Releases](https://github.com/Noofy87/andjakt/releases/latest).
+1. Ladda ner `Vingslag-1.1.0.apk` från [Releases](https://github.com/Noofy87/andjakt/releases/latest).
 2. Slå på utvecklarläget för headsetet i Meta Horizon-appen i telefonen (kräver ett utvecklarkonto hos Meta).
 3. Koppla headsetet till datorn med USB, godkänn datorn i headsetet och installera filen med SideQuest, Meta Quest Developer
-   Hub eller `adb install Vingslag-1.0.0.apk`.
+   Hub eller `adb install Vingslag-1.1.0.apk`.
 4. Appen ligger under **Okända källor** i headsetets applista.
 
 ## Så spelar du
@@ -33,9 +33,10 @@ Handkontrollen är vapnet. Lägg kornet mitt i skåran och tryck av. I menyn vä
 | **B** eller **Y** | Paus och meny |
 | Den fria handen vid framstocken | Håller geväret med två händer |
 | Greppet på den fria handen, vid höften | Hämtar patroner, om du valt att ladda för hand |
-| Den fria handen på Skvätt | Klappar honom |
+| Den fria handen på Skvätt | Klappar honom. Det går mellan rundorna och i menyn, men behövs aldrig |
 
 **Klassiskt:** tio änder per runda, tre skott per släpp, en eller två änder åt gången. Kravet och farten ökar.
+Mellan rundorna går du vidare med ett skott på skylten eller med en knapp. Annars börjar nästa runda av sig själv efter tolv sekunder.
 **Lerduvor:** två åt gången, ut och bort från dig.
 **Fri jakt:** ingen klocka och inga krav. Skvätt hämtar det du träffar.
 **Träning:** sikte på 5, 15 och 30 meter, en tavla som rör sig och framförhållning. Du ser var skottet hamnade.

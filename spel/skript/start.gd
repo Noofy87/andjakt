@@ -50,6 +50,8 @@ var _grans_prov := 0
 var _niva := 1
 var _maxniva := 0
 var _lugnt := 0.0
+var _skala := 1.0 # bildens storlek när headsetet startade: den blir aldrig större under spelet
+var _fokus := false # headsetet sitter på och spelet är framme
 var _matt := {bilder = 0, tid = 0.0, tapp = 0, tapp_nu = 0, varst = 0.0, fps = 0.0, hoppa = 200, summa = 0}
 var _logg := 0.0
 var _matt_om := 0.0
@@ -180,7 +182,7 @@ func _vapenljud() -> void:
 		var k := PackedInt32Array()
 		for i in 3:
 			k.append(ljud.id["%s_%d" % [VapenVy.SORT[t], i + 1]])
-		karna.vapenljud(t, k, ljud.id["pistol_eko" if t == VapenVy.PISTOL else "hagel_eko"], [.95, 1.0, 1.0, 1.0, .96][t], [.55, .70, .70, .74, .64][t])
+		karna.vapenljud(t, k, ljud.id[VapenVy.SORT[t] + "_eko"], [.90, 1.0, 1.0, 1.0, .95][t], [.34, .62, .56, .80, .52][t])
 
 
 func _starta_ljud() -> void:
@@ -214,17 +216,23 @@ func _starta_headset() -> void:
 	if prov or _xr == null or not _xr.is_initialized():
 		return
 	i_headset = true
+	# Större bildbuffertar görs bara här, innan bilden är igång. Att byta dem mitt i spelet kan låsa bilden.
+	_skala = NIVAER[clampi(v.kvalitet, 0, 4) if v.kvalitet >= 0 else 1][0]
+	_xr.render_target_size_multiplier = _skala
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	get_viewport().use_xr = true
 	_xr.session_begun.connect(_session_borjar)
 	_xr.session_focussed.connect(func():
+		_fokus = true
 		karna.ljud_vaka()
 		if _centrera_om < 0 and _bas == Transform3D.IDENTITY:
 			_centrera_om = .8)
 	_xr.session_visible.connect(func():
+		_fokus = false
 		spar.skriv()
 		_pausa())
 	_xr.session_stopping.connect(func():
+		_fokus = false
 		spar.skriv()
 		_pausa())
 	_xr.pose_recentered.connect(func(): _centrera_om = .25)
@@ -341,6 +349,8 @@ func _knapp(namn: String) -> void:
 		"ax_button":
 			if meny.sida == "sikta":
 				_kalibrera()
+			elif meny.sida == "mellan":
+				_valde("nasta", null)
 			else:
 				karna.vapen_knapp()
 		"by_button", "menu_button":
@@ -352,6 +362,10 @@ func _knapp(namn: String) -> void:
 				elif spelet.lage.begins_with("ova_"):
 					huvudmeny()
 					meny.visa("traning")
+				elif meny.sida == "mellan":
+					_valde("nasta", null)
+				elif meny.sida == "slut":
+					huvudmeny()
 				elif not meny.oppen():
 					_pausa()
 			elif meny.sida != "huvud":
@@ -486,6 +500,7 @@ func bild(dt: float) -> void:
 		ljud.fran("hylsa" if v.vapen == VapenVy.PISTOL else "plasthylsa", karna.studs(), .5, .8, 1.0, Ljuden.B.VAPEN, Ljuden.RUM)
 	faglar.rita(oga.origin)
 	spelet.rita(dt)
+	_mellan(dt)
 	hund.rita(dt)
 	if vapen.syns:
 		var m := vapen.matt(v.vapen)
@@ -508,6 +523,17 @@ func bild(dt: float) -> void:
 			_matt_om = .5
 			meny.uppdatera_matvarden(matvarden())
 	_mat(dt)
+
+
+## Nästa runda börjar av sig själv, så att man aldrig blir stående. Den som vill kan skjuta på skylten eller trycka på en knapp.
+func _mellan(dt: float) -> void:
+	if spelet.nasta_om < 0 or meny.sida != "mellan" or (i_headset and not _fokus):
+		return
+	spelet.nasta_om -= dt
+	if spelet.nasta_om <= 0:
+		_valde("nasta", null)
+	else:
+		meny.rakna(spelet.vantetext())
 
 
 func _centrering(dt: float) -> void:
@@ -558,7 +584,7 @@ func _vapenhandelser() -> void:
 		var p := Vector3(e[i + 2], e[i + 3], e[i + 4])
 		var n: String = ["tomklick", "oppna", "", "patron", "slutstycke" if vapen.automat() else "stang", "", "grepp", "patron", "patron"][int(e[i])]
 		if n != "":
-			ljud.fran(n, p, [.8, 1.0, 0.0, .8, 1.0, 0.0, .5, .5, .35][int(e[i])], .5, 1.0, Ljuden.B.VAPEN, Ljuden.RUM)
+			ljud.fran(n, p, [.8, 1.0, 0.0, .8, 1.0, 0.0, .5, .5, .35][int(e[i])], .5, [1.22, .94, 1.06, .84, 1.0][v.vapen], Ljuden.B.VAPEN, Ljuden.RUM)
 
 
 # --- bildfrekvensen ---------------------------------------------------------------------------------------------------
@@ -569,15 +595,16 @@ func _nivaer(n: int) -> void:
 	miljo.kvalitet(q[1])
 	get_viewport().msaa_3d = q[2] as Viewport.MSAA
 	if i_headset:
-		if not is_equal_approx(_xr.render_target_size_multiplier, q[0]):
-			_xr.render_target_size_multiplier = q[0]
+		var sk_ := minf(q[0], _skala) # mindre går bra när som helst: samma buffertar, men bara en del av dem används
+		if not is_equal_approx(_xr.render_target_size_multiplier, sk_):
+			_xr.render_target_size_multiplier = sk_
 		_xr.foveation_level = q[3]
 	_matt.hoppa = 90
 	_lugnt = 0
 
 
-## Tappas bilder sänks detaljerna, först längst bort. Går allt bra prövas en skarpare bild, bara i menyn. Är nivån lägre än den
-## vanliga prövas det en gång varje gång spelet startas, så att en tillfällig svacka inte sänker bilden för alltid.
+## Tappas bilder sänks detaljerna, först längst bort. Uppåt byts det aldrig under spelet: har allt gått bra en längre stund prövas
+## en skarpare bild nästa gång spelet startas.
 func _vakt(dt: float) -> void:
 	if not i_headset:
 		return
@@ -589,10 +616,10 @@ func _vakt(dt: float) -> void:
 			spar.satt("kvalitet", _niva)
 		return
 	_lugnt += dt
-	if _lugnt > 25.0 and _niva > _maxniva and meny.oppen() and (v.kvalitet != _niva or _niva > 1):
-		_nivaer(_niva - 1)
-	elif _lugnt > 40.0 and v.kvalitet != _niva:
-		spar.satt("kvalitet", _niva)
+	if _lugnt > 90.0:
+		var nasta := maxi(_niva - 1, _maxniva)
+		if v.kvalitet != nasta:
+			spar.satt("kvalitet", nasta)
 
 
 func _mat(dt: float) -> void:
